@@ -41,6 +41,18 @@ Ouvre `index.html` dans un navigateur, ou active GitHub Pages et ouvre l'URL du 
 Contrôles : clic gauche pour sélectionner, glisser pour une sélection multiple,
 double-clic pour sélectionner tout un type, clic droit pour donner un ordre.
 
+### Nouveautés V0.5
+
+- Plafond d'ouvriers par bâtiment de production (Ferme 3, Mine 4, Carrière 4)
+- Construction collaborative : plusieurs Citoyens sur le même chantier,
+  la construction est d'autant plus rapide
+- Améliorations militaires via l'Atelier : attaque, défense et vitesse des
+  Soldats (3 niveaux, applicable aux Soldats existants et futurs)
+- Les Âges font évoluer l'apparence des bâtiments (teinte Métal sombre +
+  lumières ambre supplémentaires)
+- Ajout de `build-standalone.js` / `strval.html` sur la branche standalone :
+  fichier unique autonome pour jouer en local et le partager
+
 ### Direction artistique (V0.4+)
 
 Refonte grimdark industriel selon `CAHIER_DES_CHARGES_STRVAL.md` et `references/` :

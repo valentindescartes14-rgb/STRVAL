@@ -189,6 +189,32 @@ const foodP = state.resources.food;
 run(5);
 assert.ok(state.resources.food > foodP + 3, 'la ferme produit avec un ouvrier');
 
+const capCandidates = [
+  game.makeUnit('citoyen', 380, 860),
+  game.makeUnit('citoyen', 420, 860),
+  game.makeUnit('citoyen', 400, 840),
+];
+state.units.push(...capCandidates);
+state.selection = [...capCandidates];
+game.rightClick(fermP.sx, fermP.sy);
+const pendingCap = state.units.filter(u => u.order && u.order.type === 'garrison' && u.order.targetId === ferme.id).length;
+assert.ok(pendingCap <= 2, 'plafond de 3 ouvriers sur la ferme');
+run(15);
+assert.strictEqual(ferme.garrison.citoyen, 3, 'la ferme est plafonnee a 3 ouvriers');
+
+state.resources = { food: 500, metal: 500, stone: 500 };
+const consA = game.makeUnit('citoyen', 780, 880);
+const consB = game.makeUnit('citoyen', 820, 880);
+state.units.push(consA, consB);
+state.selection = [consA, consB];
+game.tryPlaceBuilding(800, 900, 'carriere');
+assert.strictEqual(consA.order.type, 'build');
+assert.strictEqual(consB.order.type, 'build');
+assert.strictEqual(consA.order.siteId, consB.order.siteId, 'meme chantier pour les deux');
+run(6);
+assert.ok(state.buildings.some(b => b.type === 'carriere'), 'construction collaborative terminee');
+assert.ok(!state.units.includes(consA) && !state.units.includes(consB), 'les constructeurs sont absorbes');
+
 const transfo = state.buildings.find(b => b.type === 'transformateur');
 const metalBefore = state.resources.metal;
 const foodC = state.resources.food;
@@ -226,6 +252,22 @@ const foodUp = state.resources.food;
 run(5);
 assert.ok(state.resources.food > foodUp + 8, 'la production augmente avec le niveau et l age');
 
+state.resources = { food: 1000, metal: 1000, stone: 1000 };
+game.entrainement(atelier);
+run(16);
+assert.strictEqual(state.militaryLevel, 1, 'entrainement soldat niveau 1');
+assert.ok(
+  state.units.filter(u => u.type === 'soldat').every(u => u.maxHp === 175),
+  'les soldats existants sont improves'
+);
+caserne.garrison.citoyen = 1;
+game.train(caserne, 'soldat');
+run(10);
+assert.ok(
+  state.units.filter(u => u.type === 'soldat').some(u => u.maxHp === 175),
+  'nouveau soldat avec stats ameliorees'
+);
+
 game.sendTestWave();
 assert.strictEqual(state.waveCount, 1);
 assert.strictEqual(state.enemies.length, 4, 'la vague de test 1 doit spawner 4 pillards');
@@ -250,4 +292,4 @@ game.update(0.1);
 assert.strictEqual(state.mode, 'lost', 'defaite si le siege est detruit');
 
 game.render();
-console.log('OK — smoke test V0.3 passe');
+console.log('OK — smoke test V0.5 passe');

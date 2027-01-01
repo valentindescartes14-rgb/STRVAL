@@ -70,17 +70,23 @@ assert.strictEqual(state.age, 1);
 run(5);
 game.render();
 
-for (const [x, y] of [[0, 0], [1920, 1200], [600, 600], [1440, 220], [123, 456]]) {
+for (const [x, y] of [[0, 0], [game.W, game.H], [600, 600], [1440, 220], [123, 456]]) {
   const p = game.project(x, y);
   const w = game.unproject(p.sx, p.sy);
   assert.ok(Math.abs(w.x - x) < 1e-6 && Math.abs(w.y - y) < 1e-6, 'roundtrip isometrique');
 }
 
-const c1 = game.project(0, 0);
-const c2 = game.project(1920, 1200);
+const corners = [
+  game.project(0, 0),
+  game.project(game.W, 0),
+  game.project(0, game.H),
+  game.project(game.W, game.H),
+];
+const xs = corners.map(p => p.sx);
+const ys = corners.map(p => p.sy);
 game.boxSelect({
-  x1: Math.min(c1.sx, c2.sx), y1: Math.min(c1.sy, c2.sy),
-  x2: Math.max(c1.sx, c2.sx), y2: Math.max(c1.sy, c2.sy),
+  x1: Math.min(...xs), y1: Math.min(...ys),
+  x2: Math.max(...xs), y2: Math.max(...ys),
 });
 assert.strictEqual(state.selection.length, 4, 'la selection multiple doit prendre les 4 citoyens');
 
@@ -109,6 +115,7 @@ run(20);
 const caserne = state.buildings.find(b => b.type === 'caserne');
 assert.ok(caserne, 'la caserne doit etre construite');
 
+state.age = 2;
 game.train(caserne, 'soldat');
 assert.strictEqual(caserne.queue.length, 0, 'le soldat exige un citoyen en garnison');
 
@@ -189,6 +196,17 @@ const foodP = state.resources.food;
 run(5);
 assert.ok(state.resources.food > foodP + 3, 'la ferme produit avec un ouvrier');
 
+game.upgrade(ferme);
+assert.strictEqual(ferme.queue.length, 1, 'amelioration lancee');
+run(12);
+assert.strictEqual(ferme.level, 2, 'la ferme passe au niveau 2');
+game.upgrade(ferme);
+assert.strictEqual(ferme.queue.length, 0, 'niveau 3 bloque a l age 2');
+assert.strictEqual(ferme.level, 2);
+const foodUp = state.resources.food;
+run(5);
+assert.ok(state.resources.food > foodUp + 8, 'la production augmente avec le niveau et l age');
+
 const capCandidates = [
   game.makeUnit('citoyen', 380, 860),
   game.makeUnit('citoyen', 420, 860),
@@ -198,9 +216,9 @@ state.units.push(...capCandidates);
 state.selection = [...capCandidates];
 game.rightClick(fermP.sx, fermP.sy);
 const pendingCap = state.units.filter(u => u.order && u.order.type === 'garrison' && u.order.targetId === ferme.id).length;
-assert.ok(pendingCap <= 2, 'plafond de 3 ouvriers sur la ferme');
+assert.ok(pendingCap <= 1, 'plafond de 2 ouvriers apres improvement de la ferme');
 run(15);
-assert.strictEqual(ferme.garrison.citoyen, 3, 'la ferme est plafonnee a 3 ouvriers');
+assert.strictEqual(ferme.garrison.citoyen, 2, 'la ferme est plafonnee a 2 ouvriers au niveau 2');
 
 state.resources = { food: 500, metal: 500, stone: 500 };
 const consA = game.makeUnit('citoyen', 780, 880);
@@ -230,6 +248,7 @@ assert.strictEqual(state.resources.metal, metalAfter, 'le cooldown bloque la con
 const gateUnit = game.makeUnit('citoyen', 700, 700);
 state.units.push(gateUnit);
 state.selection = [gateUnit];
+state.age = 1;
 game.tryPlaceBuilding(300, 300, 'tesla');
 assert.ok(!gateUnit.order || gateUnit.order.type !== 'build', 'la tour tesla est bloquee a l age 1');
 
@@ -240,17 +259,6 @@ game.tryPlaceBuilding(300, 300, 'tesla');
 assert.strictEqual(gateUnit.order.type, 'build', 'la tour tesla est debloquee a l age 2');
 run(20);
 assert.ok(state.buildings.some(b => b.type === 'tesla'), 'la tour tesla doit etre construite');
-
-game.upgrade(ferme);
-assert.strictEqual(ferme.queue.length, 1, 'amelioration lancee');
-run(12);
-assert.strictEqual(ferme.level, 2, 'la ferme passe au niveau 2');
-game.upgrade(ferme);
-assert.strictEqual(ferme.queue.length, 0, 'niveau 3 bloque a l age 2');
-assert.strictEqual(ferme.level, 2);
-const foodUp = state.resources.food;
-run(5);
-assert.ok(state.resources.food > foodUp + 8, 'la production augmente avec le niveau et l age');
 
 state.resources = { food: 1000, metal: 1000, stone: 1000 };
 game.entrainement(atelier);
@@ -292,4 +300,4 @@ game.update(0.1);
 assert.strictEqual(state.mode, 'lost', 'defaite si le siege est detruit');
 
 game.render();
-console.log('OK — smoke test V0.5 passe');
+console.log('OK — smoke test V0.6 passe');

@@ -41,6 +41,17 @@ Ouvre `index.html` dans un navigateur, ou active GitHub Pages et ouvre l'URL du 
 Contrôles : clic gauche pour sélectionner, glisser pour une sélection multiple,
 double-clic pour sélectionner tout un type, clic droit pour donner un ordre.
 
+### Nouveautés V0.6
+
+- Vitesse de jeu globale x1.5
+- Limite de bâtiments par âge (10 + 2 par âge), affichée au Siège
+- Soldats accessibles à partir de l'Âge du Laiton
+- Patte graphique par âge : accents cuivre/laiton/vapeur/ions/plasma sur les
+  bâtiments et les Soldats
+- Expansion des bâtiments de production via les améliorations : chaque niveau
+  agrandit le bâtiment, ajoute un module rattaché et +1 place d'ouvrier
+  (Ferme 1→3, Mine 2→4, Carrière 2→4)
+
 ### Nouveautés V0.5
 
 - Plafond d'ouvriers par bâtiment de production (Ferme 3, Mine 4, Carrière 4)

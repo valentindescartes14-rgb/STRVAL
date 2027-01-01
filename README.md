@@ -33,3 +33,57 @@ dans un univers **steampunk napoléonien**.
 ## V0
 
 Prototype jouable dans le navigateur (HTML5 / JS / Canvas), sans installation.
+
+### Lancer la V0
+
+Ouvre `index.html` dans un navigateur, ou active GitHub Pages et ouvre l'URL du site.
+
+Contrôles : clic gauche pour sélectionner, glisser pour une sélection multiple,
+double-clic pour sélectionner tout un type, clic droit pour donner un ordre.
+
+### Direction artistique (V0.4+)
+
+Refonte grimdark industriel selon `CAHIER_DES_CHARGES_STRVAL.md` et `references/` :
+palette centralisée (`PALETTE` dans `game.js` : charbon, métal sombre, brun cuir,
+cuivre vieilli, rouge impérial, neige sale, ambre ~2700 K), interface métal sombre
+et cuivre vieilli. Mécaniques inchangées, travail par étapes validées visuellement.
+
+### Nouveautés V0.3
+
+- Main-d'œuvre généralisée : les bâtiments productifs ne tournent qu'avec des
+  ouvriers affectés (clic droit sur le bâtiment avec des Citoyens sélectionnés)
+- Améliorations : 3 niveaux par bâtiment productif (+50 % par niveau),
+  panneau « Production » pour suivre production, ouvriers et améliorations
+- Cooldown de 3 s sur les conversions du Transformateur
+- Carte doublée en taille (1920 × 1200)
+- Âges de civilisation depuis le Siège : Cuivre → Laiton → Vapeur → Ions → Plasma
+  (coûts en ressources, +25 % de production par âge, déblocages : Tour Tesla
+  à l'Âge du Laiton, améliorations niv. 2/3 selon l'âge)
+
+### Nouveautés V0.2
+
+- Vue isométrique 2.5D : sol en losanges, bâtiments en volume, sprites animés
+- Hub de construction en cartes (icône, nom, coût) quand un Citoyen est sélectionné
+- Anti-empilement : les unités se repoussent entre elles
+- Tour Tesla : défense automatique par rayon lumineux
+- Ferme, Mine, Carrière : production passive de ressources
+- Transformateur : conversion des ressources entre elles (20 → 10)
+
+### Nouveautés V0.1
+
+- Sélection multiple d'unités et ordres de groupe
+- Garnison : les Citoyens rentrent dans la caserne (clic droit dessus),
+  le Soldat consomme un Citoyen de la garnison
+- Bouton « Vague de test » à la place des vagues automatiques
+- Transformateur alimentaire : la nourriture livrée là rapporte +50 %
+- Atelier de recherche : outils améliorés (récolte plus rapide)
+- Personnages détaillés et animés, bâtiments travaillés, fond pré-rendu en cache
+
+### Tests
+
+```
+node tests/smoke.js
+```
+
+Simule une partie complète sous Node (DOM stubbé) : collecte, construction,
+recrutement, combat, vagues, victoire et défaite.

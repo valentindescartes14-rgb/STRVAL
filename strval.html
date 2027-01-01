@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>STRVAL — Prototype V0.4</title>
+<title>STRVAL — Prototype V0.5</title>
 <style>
 * { box-sizing: border-box; }
 body { margin: 0; background: #171613; color: #d8c9a8; font-family: "Segoe UI", Arial, sans-serif; }
@@ -65,7 +65,7 @@ button:disabled { opacity: 0.4; cursor: not-allowed; }
 <body>
 <div id="app">
   <header id="topbar" class="panel">
-    <div class="brand">STRVAL <span class="v0">V0.4</span></div>
+    <div class="brand">STRVAL <span class="v0">V0.5</span></div>
     <div id="resources">
       <span class="res-item"><span class="res-dot" style="background:#8a9a3a"></span>Nourriture <b id="res-food">0</b></span>
       <span class="res-item"><span class="res-dot" style="background:#b0bec5"></span>Métal <b id="res-metal">0</b></span>
@@ -141,9 +141,9 @@ const BUILDING_DEFS = {
   caserne: { name: 'Caserne', hp: 250, radius: 39, cost: { stone: 30 }, h: 34, color: '#7a2e2e' },
   transformateur: { name: 'Transformateur', hp: 220, radius: 36, cost: { stone: 30, metal: 20 }, h: 30, color: '#6b4f2a' },
   atelier: { name: 'Atelier de recherche', hp: 200, radius: 36, cost: { stone: 40, metal: 30 }, h: 32, color: '#3a3f44' },
-  ferme: { name: 'Ferme', hp: 180, radius: 33, cost: { stone: 20 }, h: 26, color: '#7a8c3a', produce: { res: 'food', rate: 1.2 } },
-  mine: { name: 'Mine', hp: 220, radius: 33, cost: { stone: 30, metal: 20 }, h: 30, color: '#7d838a', produce: { res: 'metal', rate: 0.8 } },
-  carriere: { name: 'Carrière', hp: 200, radius: 33, cost: { metal: 20 }, h: 26, color: '#8a8f96', produce: { res: 'stone', rate: 0.8 } },
+  ferme: { name: 'Ferme', hp: 180, radius: 33, cost: { stone: 20 }, h: 26, color: '#7a8c3a', produce: { res: 'food', rate: 1.2 }, workers: 3 },
+  mine: { name: 'Mine', hp: 220, radius: 33, cost: { stone: 30, metal: 20 }, h: 30, color: '#7d838a', produce: { res: 'metal', rate: 0.8 }, workers: 4 },
+  carriere: { name: 'Carrière', hp: 200, radius: 33, cost: { metal: 20 }, h: 26, color: '#8a8f96', produce: { res: 'stone', rate: 0.8 }, workers: 4 },
   tesla: { name: 'Tour Tesla', hp: 240, radius: 30, cost: { metal: 50, stone: 30 }, h: 44, color: '#ffb64d', tower: { range: 180, damage: 10, cooldown: 1.5 }, minAge: 2 },
 };
 const BUILD_ORDER = ['caserne', 'transformateur', 'atelier', 'ferme', 'mine', 'carriere', 'tesla'];
@@ -154,6 +154,9 @@ const RESEARCH_TIME = 20;
 const UPGRADE_TIME = 10;
 const CONVERT_COOLDOWN = 3;
 const MAX_LEVEL = 3;
+const ENTRAINEMENT_COST = { food: 100, metal: 80 };
+const ENTRAINEMENT_TIME = 15;
+const MAX_MILITARY_LEVEL = 3;
 
 const RECIPES = [
   { from: 'food', to: 'metal', fromAmt: 20, toAmt: 10, label: '20 Nourriture → 10 Métal' },
@@ -187,12 +190,14 @@ const state = {
   enemies: [],
   nodes: [],
   effects: [],
+  sites: [],
   rocks: [],
   selection: [],
   buildPlacement: null,
   waveCount: 0,
   research: { tools: false },
   age: 1,
+  militaryLevel: 0,
   nextId: 1,
   mouse: { x: CANVAS_W / 2, y: CANVAS_H / 2 },
   mouseWorld: { x: W / 2, y: H / 2 },
@@ -215,6 +220,15 @@ let prodSignature = '';
 function clamp(v, min, max) { return Math.max(min, Math.min(max, v)); }
 function dist(a, b) { return Math.hypot(a.x - b.x, a.y - b.y); }
 
+function mixHex(a, b, t) {
+  const pa = parseInt(a.slice(1), 16);
+  const pb = parseInt(b.slice(1), 16);
+  const r = Math.round(((pa >> 16) & 255) * (1 - t) + ((pb >> 16) & 255) * t);
+  const g = Math.round(((pa >> 8) & 255) * (1 - t) + ((pb >> 8) & 255) * t);
+  const bl = Math.round((pa & 255) * (1 - t) + (pb & 255) * t);
+  return '#' + ((1 << 24) + (r << 16) + (g << 8) + bl).toString(16).slice(1);
+}
+
 function project(x, y) {
   return { sx: (x - y) * ISO_S + ISO_OX, sy: (x + y) * 0.5 * ISO_S + ISO_OY };
 }
@@ -235,9 +249,12 @@ function ageMultiplier() { return 1 + 0.25 * (state.age - 1); }
 
 function makeUnit(type, x, y) {
   const d = UNIT_DEFS[type];
+  const mil = type === 'soldat' ? state.militaryLevel : 0;
+  const maxHp = Math.round(d.hp * (1 + 0.25 * mil));
+  const speed = d.speed * (1 + 0.15 * mil);
   return {
     id: state.nextId++, kind: 'unit', type, x, y,
-    hp: d.hp, maxHp: d.hp, radius: d.radius, speed: d.speed,
+    hp: maxHp, maxHp, radius: d.radius, speed,
     order: null, task: null, carry: null, cooldown: 0,
     face: 0, moving: false, anim: 0,
   };
@@ -316,12 +333,14 @@ function init() {
   state.enemies = [];
   state.nodes = [];
   state.effects = [];
+  state.sites = [];
   state.rocks = [];
   state.selection = [];
   state.buildPlacement = null;
   state.waveCount = 0;
   state.research = { tools: false };
   state.age = 1;
+  state.militaryLevel = 0;
   state.nextId = 1;
   state.mouse = { x: CANVAS_W / 2, y: CANVAS_H / 2 };
   state.mouseWorld = { x: W / 2, y: H / 2 };
@@ -481,6 +500,8 @@ function updateGarrison(u, dt) {
   if (!b) { u.order = null; return; }
   moveToward(u, b.x, b.y, dt, b.radius + 6);
   if (dist(u, b) < b.radius + 12) {
+    const def = BUILDING_DEFS[b.type];
+    if (def.workers && garrisonTotal(b) >= def.workers) { u.order = null; return; }
     b.garrison[u.type] = (b.garrison[u.type] || 0) + 1;
     u.hp = 0;
     state.selection = state.selection.filter(e => e !== u);
@@ -497,18 +518,9 @@ function updateCitoyen(u, dt) {
     return;
   }
   if (o.type === 'build') {
-    moveToward(u, o.x, o.y, dt, 6);
-    if (dist(u, o) < 12) {
-      if (!u.task) u.task = { timer: 0 };
-      u.task.timer += dt;
-      if (u.task.timer >= BUILD_TIME) {
-        const b = makeBuilding(o.buildType, o.x, o.y);
-        state.buildings.push(b);
-        u.hp = 0;
-        state.selection = state.selection.filter(e => e !== u);
-        toast(`${BUILDING_DEFS[o.buildType].name} construit !`);
-      }
-    }
+    const site = state.sites.find(s => s.id === o.siteId);
+    if (!site) { u.order = null; return; }
+    moveToward(u, site.x, site.y, dt, 10);
     return;
   }
   if (o.type === 'gather') {
@@ -542,6 +554,25 @@ function updateCitoyen(u, dt) {
   }
 }
 
+function updateSites(dt) {
+  for (const site of state.sites) {
+    const builders = state.units.filter(u => u.order && u.order.type === 'build' && u.order.siteId === site.id && dist(u, site) < 26);
+    if (!builders.length) continue;
+    site.progress += dt * builders.length;
+    if (site.progress >= BUILD_TIME) {
+      const b = makeBuilding(site.type, site.x, site.y);
+      state.buildings.push(b);
+      for (const u of builders) {
+        u.hp = 0;
+        state.selection = state.selection.filter(e => e !== u);
+      }
+      toast(`${BUILDING_DEFS[site.type].name} construit !`);
+      site.done = true;
+    }
+  }
+  state.sites = state.sites.filter(s => !s.done);
+}
+
 function updateMilitary(u, dt) {
   u.moving = false;
   const d = UNIT_DEFS[u.type];
@@ -561,7 +592,8 @@ function updateMilitary(u, dt) {
     u.face = Math.atan2(target.y - u.y, target.x - u.x);
     if (dd <= d.range) {
       if (u.cooldown <= 0) {
-        dealDamage(target, d.damage);
+        const dmg = u.type === 'soldat' ? d.damage * (1 + 0.25 * state.militaryLevel) : d.damage;
+        dealDamage(target, dmg);
         state.effects.push({ type: 'tracer', x1: u.x, y1: u.y, x2: target.x, y2: target.y, ttl: 0.15, max: 0.15 });
         u.cooldown = d.cooldown;
       }
@@ -623,6 +655,19 @@ function updateProduction(b, dt) {
       toast(`${def.name} passe au niveau ${b.level} !`);
       return;
     }
+    if (item.type === 'entrainement') {
+      state.militaryLevel++;
+      for (const u of state.units) {
+        if (u.type !== 'soldat') continue;
+        const base = UNIT_DEFS.soldat;
+        const newMax = Math.round(base.hp * (1 + 0.25 * state.militaryLevel));
+        u.hp += newMax - u.maxHp;
+        u.maxHp = newMax;
+        u.speed = base.speed * (1 + 0.15 * state.militaryLevel);
+      }
+      toast(`Entraînement Soldat niveau ${state.militaryLevel} !`);
+      return;
+    }
     const x = clamp(b.x + b.radius + 18, 20, W - 20);
     const y = clamp(b.y + 10, 20, H - 20);
     state.units.push(makeUnit(item.type, x, y));
@@ -658,6 +703,7 @@ function update(dt) {
     if (u.type === 'citoyen') updateCitoyen(u, dt);
     else updateMilitary(u, dt);
   }
+  updateSites(dt);
   for (const e of state.enemies) updateEnemy(e, dt);
   separateUnits();
   for (const b of state.buildings) {
@@ -740,8 +786,15 @@ function rightClick(sx, sy) {
     const oy = (Math.floor(i / cols) - (rows - 1) / 2) * 22;
     const acceptsWorkers = building && (building.type === 'caserne' || BUILDING_DEFS[building.type].produce);
     if (acceptsWorkers && !u.carry) {
-      u.order = { type: 'garrison', targetId: building.id };
-      u.task = null;
+      const bdef = BUILDING_DEFS[building.type];
+      const cap = bdef.workers || Infinity;
+      const pending = state.units.filter(x => x.order && x.order.type === 'garrison' && x.order.targetId === building.id).length;
+      if (garrisonTotal(building) + pending >= cap) {
+        toast(`${bdef.name} : nombre d’ouvriers maximum atteint`);
+      } else {
+        u.order = { type: 'garrison', targetId: building.id };
+        u.task = null;
+      }
     } else if (u.type === 'citoyen') {
       if (node) { u.order = { type: 'gather', nodeId: node.id }; u.task = null; }
       else { u.order = { type: 'move', x: clamp(world.x + ox, 10, W - 10), y: clamp(world.y + oy, 10, H - 10) }; u.task = null; }
@@ -754,20 +807,27 @@ function rightClick(sx, sy) {
 }
 
 function tryPlaceBuilding(x, y, type) {
-  const s = state.selection;
-  if (s.length !== 1 || s[0].kind !== 'unit' || s[0].type !== 'citoyen') { state.buildPlacement = null; return; }
+  const builders = selectedUnits().filter(u => u.type === 'citoyen');
+  if (!builders.length) { state.buildPlacement = null; return; }
   const def = BUILDING_DEFS[type];
   if (def.minAge && state.age < def.minAge) { toast(`${def.name} nécessite ${AGES[def.minAge - 1]}`); state.buildPlacement = null; return; }
   if (x < 30 || x > W - 30 || y < 30 || y > H - 30) { toast('Emplacement invalide'); return; }
   for (const b of state.buildings) {
     if (dist(b, { x, y }) < b.radius + def.radius + 10) { toast('Trop proche d’un bâtiment'); return; }
   }
+  for (const s of state.sites) {
+    if (dist(s, { x, y }) < s.radius + def.radius + 10) { toast('Chantier trop proche'); return; }
+  }
   if (!canAfford(def.cost)) { toast('Ressources insuffisantes'); state.buildPlacement = null; return; }
   pay(def.cost);
-  const u = s[0];
-  u.order = { type: 'build', buildType: type, x, y };
-  u.task = null;
+  const site = { id: state.nextId++, kind: 'site', type, x, y, progress: 0, radius: 24 };
+  state.sites.push(site);
+  for (const u of builders) {
+    u.order = { type: 'build', siteId: site.id };
+    u.task = null;
+  }
   state.buildPlacement = null;
+  toast(`${builders.length} ouvrier(s) affecté(s) au chantier : ${def.name}`);
 }
 
 function train(b, type) {
@@ -820,6 +880,26 @@ function upgrade(b) {
   if (reason) { toast(reason); return; }
   pay(upgradeCost(b));
   b.queue.push({ type: 'upgrade', time: UPGRADE_TIME });
+}
+
+function entrainementCost() {
+  const mul = state.militaryLevel + 1;
+  return { food: ENTRAINEMENT_COST.food * mul, metal: ENTRAINEMENT_COST.metal * mul };
+}
+
+function entrainementBlockedReason(b) {
+  if (!b || b.type !== 'atelier') return 'Pas disponible';
+  if (state.militaryLevel >= MAX_MILITARY_LEVEL) return 'Entraînement maximum';
+  if (b.queue.length) return 'File occupée';
+  if (!canAfford(entrainementCost())) return 'Ressources insuffisantes';
+  return null;
+}
+
+function entrainement(b) {
+  const reason = entrainementBlockedReason(b);
+  if (reason) { toast(reason); return; }
+  pay(entrainementCost());
+  b.queue.push({ type: 'entrainement', time: ENTRAINEMENT_TIME });
 }
 
 function convert(b, index) {
@@ -984,14 +1064,14 @@ function rebuildCommands() {
   const commands = byId('commands');
   commands.innerHTML = '';
   ui.buttons = [];
-  if (s.length !== 1) return;
-  const e = s[0];
-  if (e.kind === 'unit') {
-    if (e.type === 'citoyen') {
-      for (const type of BUILD_ORDER) addCard(type, () => startPlacement(type));
-    }
+  const allCitoyens = s.length > 0 && s.every(e => e.kind === 'unit' && e.type === 'citoyen');
+  if (allCitoyens) {
+    for (const type of BUILD_ORDER) addCard(type, () => startPlacement(type));
     return;
   }
+  if (s.length !== 1) return;
+  const e = s[0];
+  if (e.kind === 'unit') return;
   if (e.type === 'hq') {
     addCommand(`Recruter un Citoyen (${COSTS.citoyen.food} nourriture)`, () => train(e, 'citoyen'), COSTS.citoyen);
     if (state.age < AGES.length) {
@@ -1018,6 +1098,14 @@ function rebuildCommands() {
       () => research(e),
       RESEARCH_COST,
       () => !state.research.tools && !e.queue.some(q => q.type === 'recherche_outils')
+    );
+    const ecost = entrainementCost();
+    const ecostTxt = RES.filter(r => ecost[r]).map(r => `${ecost[r]} ${RES_LABEL[r].toLowerCase()}`).join(' / ');
+    addCommand(
+      state.militaryLevel >= MAX_MILITARY_LEVEL ? 'Entraînement maximum' : `Entraînement Soldat niv. ${state.militaryLevel + 1} (${ecostTxt})`,
+      () => entrainement(e),
+      state.militaryLevel >= MAX_MILITARY_LEVEL ? null : ecost,
+      () => !entrainementBlockedReason(e)
     );
   } else if (e.type === 'transformateur') {
     RECIPES.forEach((r, i) => {
@@ -1064,16 +1152,17 @@ function computeInfo() {
   const def = BUILDING_DEFS[e.type];
   let txt = `${def.name} — PV ${Math.ceil(e.hp)}/${e.maxHp}`;
   if (def.produce) {
-    txt += ` — niv. ${e.level} — Ouvriers : ${garrisonTotal(e)} — Production : ${productionRate(e).toFixed(1)}/s ${RES_LABEL[def.produce.res].toLowerCase()}`;
+    txt += ` — niv. ${e.level} — Ouvriers : ${garrisonTotal(e)}/${def.workers || '∞'} — Production : ${productionRate(e).toFixed(1)}/s ${RES_LABEL[def.produce.res].toLowerCase()}`;
   }
   if (def.tower) txt += ` — Défense : rayon ${def.tower.range}, ${def.tower.damage} dégâts`;
   if (e.type === 'caserne') txt += ` — Garnison : ${garrisonTotal(e)} (${e.garrison.citoyen || 0} citoyens)`;
   if (e.type === 'atelier') txt += state.research.tools ? ' — Outils améliorés : recherche terminée' : ' — Aucune recherche terminée';
+  if (e.type === 'atelier') txt += ` — Entraînement Soldat : niv. ${state.militaryLevel}/${MAX_MILITARY_LEVEL}`;
   if (e.type === 'transformateur') txt += e.cooldown > 0 ? ` — Transformation : ${e.cooldown.toFixed(1)}s` : ' — Conversion des ressources via les boutons ci-dessous';
   if (e.type === 'hq') txt += ` — ${AGES[state.age - 1]} (${state.age}/${AGES.length})`;
   if (e.queue.length) {
     const item = e.queue[0];
-    const label = item.type === 'recherche_outils' ? 'Recherche outils' : item.type === 'upgrade' ? `Amélioration niv. ${e.level + 1}` : LABELS[item.type];
+    const label = item.type === 'recherche_outils' ? 'Recherche outils' : item.type === 'upgrade' ? `Amélioration niv. ${e.level + 1}` : item.type === 'entrainement' ? 'Entraînement Soldat' : LABELS[item.type];
     txt += ` — file : ${label} ${Math.floor(e.progress || 0)}/${item.time}s`;
     if (e.queue.length > 1) txt += ` (+${e.queue.length - 1} en attente)`;
   }
@@ -1082,7 +1171,7 @@ function computeInfo() {
 
 function updateCommandState() {
   const s = state.selection;
-  const key = s.length === 1 ? s[0].id + '|' + s[0].kind + '|' + s[0].level + '|' + state.age : 'group|' + s.length + '|' + state.age;
+  const key = s.length === 1 ? s[0].id + '|' + s[0].kind + '|' + s[0].level + '|' + state.age : 'group|' + s.map(e => e.id).join(',') + '|' + state.age;
   if (key !== ui.commandKey) {
     ui.commandKey = key;
     rebuildCommands();
@@ -1251,11 +1340,17 @@ function drawBuilding(b) {
   const hw = 2 * b.radius * ISO_S;
   const vv = b.radius * ISO_S;
   const h = def.h;
+  const ageT = Math.min(0.5, (state.age - 1) * 0.12);
+  const bodyColor = mixHex(def.color, PALETTE.metalSombre, ageT);
   ctx.fillStyle = 'rgba(0, 0, 0, 0.25)';
   ctx.beginPath();
   ctx.ellipse(cx, cy + 4, hw, vv, 0, 0, Math.PI * 2);
   ctx.fill();
-  isoBox(cx, cy, hw, vv, h, def.color);
+  isoBox(cx, cy, hw, vv, h, bodyColor);
+  for (let i = 0; i < state.age - 1; i++) {
+    ctx.fillStyle = PALETTE.ambre;
+    ctx.fillRect(cx + hw * 0.2 + i * 8, cy - 8, 4, 5);
+  }
   const topY = cy - h;
   if (b.type === 'hq') {
     drawGear(cx, topY, 12, 8, state.time * 0.3, '#ffb64d');
@@ -1514,6 +1609,22 @@ function drawEffects() {
   ctx.globalAlpha = 1;
 }
 
+function drawSite(site) {
+  const p = project(site.x, site.y);
+  const def = BUILDING_DEFS[site.type];
+  const hw = 2 * def.radius * ISO_S;
+  const vv = def.radius * ISO_S;
+  ctx.globalAlpha = 0.35;
+  isoBox(p.sx, p.sy, hw, vv, def.h, def.color);
+  ctx.globalAlpha = 1;
+  const w = 40;
+  const f = Math.min(1, site.progress / BUILD_TIME);
+  ctx.fillStyle = '#2c2113';
+  ctx.fillRect(p.sx - w / 2, p.sy + vv + 6, w, 4);
+  ctx.fillStyle = PALETTE.ambre;
+  ctx.fillRect(p.sx - w / 2, p.sy + vv + 6, w * f, 4);
+}
+
 function drawGhost() {
   const def = BUILDING_DEFS[state.buildPlacement];
   const p = project(state.mouseWorld.x, state.mouseWorld.y);
@@ -1540,10 +1651,11 @@ function drawSelectionBox() {
 function render() {
   if (bgCanvas) ctx.drawImage(bgCanvas, 0, 0);
   for (const n of state.nodes) if (n.amount > 0) drawNode(n);
-  const drawables = [...state.buildings, ...state.units, ...state.enemies]
+  const drawables = [...state.buildings, ...state.units, ...state.enemies, ...state.sites]
     .sort((a, b) => (a.x + a.y) - (b.x + b.y));
   for (const d of drawables) {
-    if (d.kind === 'building') drawBuilding(d);
+    if (d.kind === 'site') drawSite(d);
+    else if (d.kind === 'building') drawBuilding(d);
     else if (d.kind === 'unit') drawUnit(d);
     else drawEnemy(d);
   }
@@ -1576,12 +1688,88 @@ requestAnimationFrame(frame);
 
 if (typeof module !== 'undefined' && module.exports) {
   module.exports = {
-    state, init, startGame, update, render, updateUI, train, research, convert,
+    state, init, startGame, update, render, updateUI, train, research, convert, entrainement,
     tryPlaceBuilding, rightClick, boxSelect, sendTestWave, canAfford, pay,
     project, unproject, makeUnit, makeBuilding, upgrade, advanceAge, productionRate,
     BUILDING_DEFS, UNIT_DEFS, COSTS, TRAIN_TIME, RESEARCH_COST, RECIPES, AGES, PALETTE,
   };
 }
+
+</script>
+<script>
+// Couche graphique STRVAL : à charger APRÈS game.js. Ne touche à aucune règle.
+function poly(g, pts, fill) {
+  g.fillStyle = fill; g.beginPath();
+  pts.forEach((p, i) => i ? g.lineTo(p[0], p[1]) : g.moveTo(p[0], p[1]));
+  g.closePath(); g.fill();
+}
+function glow(x, y, r, a) {
+  const gr = ctx.createRadialGradient(x, y, 0, x, y, r);
+  gr.addColorStop(0, `rgba(255,170,80,${a})`); gr.addColorStop(1, 'rgba(255,170,80,0)');
+  ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = gr;
+  ctx.fillRect(x - r, y - r, 2 * r, 2 * r); ctx.restore();
+}
+buildBackground = function () {
+  bgCanvas = document.createElement('canvas');
+  bgCanvas.width = CANVAS_W; bgCanvas.height = CANVAS_H;
+  const g = bgCanvas.getContext('2d');
+  g.fillStyle = '#20242a'; g.fillRect(0, 0, CANVAS_W, CANVAS_H);
+  const c = (x, y) => { const p = project(x, y); return [p.sx, p.sy]; };
+  const a = c(0, H), b = c(W, H), d = c(W, 0), down = p => [p[0], p[1] + 34];
+  poly(g, [a, b, down(b), down(a)], '#2b2928');
+  poly(g, [b, d, down(d), down(b)], '#3a3735');
+  poly(g, [c(0, 0), d, b, a], '#8d949b');
+  g.save(); g.clip();
+  for (let i = 0; i < 2600; i++) {
+    const p = c(Math.random() * W, Math.random() * H);
+    g.fillStyle = ['rgba(220,226,232,.16)', 'rgba(60,58,58,.10)', 'rgba(110,100,90,.08)'][i % 3];
+    g.beginPath(); g.ellipse(p[0], p[1], 3 + Math.random() * 14, 2 + Math.random() * 6, 0, 0, 7); g.fill();
+  }
+  g.strokeStyle = 'rgba(70,60,52,.22)'; g.lineWidth = 12; g.lineCap = 'round';
+  for (const [x, y] of [[1440, 220], [240, 220], [1040, 1080], [1680, 640]]) {
+    g.beginPath(); g.moveTo(...c(600, 600)); g.quadraticCurveTo(...c(x, 600), ...c(x, y)); g.stroke();
+  }
+  g.restore();
+};
+isoBox = function (cx, cy, hw, vv, h, color) {
+  const L = [cx - hw, cy], B = [cx, cy + vv], R = [cx + hw, cy];
+  const up = (p, n) => [p[0], p[1] - n];
+  const wall = (p, q, shade) => {
+    const pts = [p, q, up(q, h), up(p, h)];
+    poly(ctx, pts, color); poly(ctx, pts, `rgba(12,9,7,${shade})`);
+    ctx.strokeStyle = 'rgba(10,8,6,.55)'; ctx.lineWidth = 1;
+    for (let t = 0.2; t < 1; t += 0.2) {
+      const x = p[0] + (q[0] - p[0]) * t, y = p[1] + (q[1] - p[1]) * t;
+      ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x, y - h); ctx.stroke();
+    }
+    for (const t of [0.3, 0.7]) {
+      const x = p[0] + (q[0] - p[0]) * t, y = p[1] + (q[1] - p[1]) * t - h * 0.45;
+      ctx.fillStyle = '#ffb45c'; ctx.fillRect(x - 2, y - 4, 4, 7); glow(x, y, 14, 0.35);
+    }
+  };
+  wall(L, B, 0.55); wall(B, R, 0.3);
+  const T = [cx, cy - vv - h], l = up(L, h), b = up(B, h), r = up(R, h), top = [cx, cy - h - 12];
+  poly(ctx, [l, T, top], '#aeb4b9'); poly(ctx, [T, r, top], '#c3c8cd');
+  poly(ctx, [l, b, top], '#45433d'); poly(ctx, [b, r, top], '#5a554c');
+};
+const unitBase = drawUnit, enemyBase = drawEnemy, renderBase = render;
+function bigger(fn) {
+  return function (e) {
+    const p = project(e.x, e.y);
+    ctx.save(); ctx.translate(p.sx, p.sy); ctx.scale(1.4, 1.4); ctx.translate(-p.sx, -p.sy);
+    fn(e); ctx.restore();
+  };
+}
+drawUnit = bigger(unitBase); drawEnemy = bigger(enemyBase);
+render = function () {
+  renderBase();
+  ctx.fillStyle = 'rgba(14,20,34,.28)'; ctx.fillRect(0, 0, CANVAS_W, CANVAS_H);
+  for (const b of state.buildings) { const p = project(b.x, b.y); glow(p.sx, p.sy - 10, b.radius * 2.2, 0.22); }
+  for (const u of state.units) { const p = project(u.x, u.y); glow(p.sx, p.sy - 16, 18, 0.18); }
+  ctx.fillStyle = 'rgba(235,240,245,.55)';
+  for (let i = 0; i < 90; i++) ctx.fillRect((i * 137 + state.time * 14) % CANVAS_W, (i * 89 + state.time * (22 + i % 5 * 6)) % CANVAS_H, 2, 2);
+};
+buildBackground();
 
 </script>
 </body>

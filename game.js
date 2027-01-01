@@ -1,17 +1,25 @@
 'use strict';
 
-const W = 960;
-const H = 600;
+const W = 1920;
+const H = 1200;
 const CANVAS_W = 1200;
 const CANVAS_H = 700;
-const ISO_S = 0.75;
-const ISO_OX = 470;
-const ISO_OY = 40;
+const ISO_S = 0.36;
+const ISO_OX = 462;
+const ISO_OY = 30;
 
 const RES = ['food', 'metal', 'stone'];
 const RES_LABEL = { food: 'Nourriture', metal: 'Métal', stone: 'Pierre' };
 const RES_COLORS = { food: '#8a9a3a', metal: '#b0bec5', stone: '#7d838a' };
 const LABELS = { citoyen: 'Citoyen', milicien: 'Milicien', soldat: 'Soldat' };
+
+const AGES = ['Âge du Cuivre', 'Âge du Laiton', 'Âge de la Vapeur', 'Âge des Ions', 'Âge du Plasma'];
+const ADVANCE_COST = [
+  { stone: 100, metal: 50 },
+  { stone: 200, metal: 150 },
+  { stone: 300, metal: 250, food: 200 },
+  { stone: 400, metal: 400, food: 300 },
+];
 
 const COSTS = {
   citoyen: { food: 30 },
@@ -21,20 +29,23 @@ const COSTS = {
 const TRAIN_TIME = { citoyen: 5, milicien: 6, soldat: 9 };
 
 const BUILDING_DEFS = {
-  hq: { name: 'Siège', hp: 600, radius: 34, cost: null, h: 46, color: '#4a4f55' },
-  caserne: { name: 'Caserne', hp: 250, radius: 26, cost: { stone: 30 }, h: 34, color: '#7a2e2e' },
-  transformateur: { name: 'Transformateur', hp: 220, radius: 24, cost: { stone: 30, metal: 20 }, h: 30, color: '#6b4f2a' },
-  atelier: { name: 'Atelier de recherche', hp: 200, radius: 24, cost: { stone: 40, metal: 30 }, h: 32, color: '#3a3f44' },
-  ferme: { name: 'Ferme', hp: 180, radius: 22, cost: { stone: 20 }, h: 26, color: '#7a8c3a', produce: { res: 'food', rate: 1.2 } },
-  mine: { name: 'Mine', hp: 220, radius: 22, cost: { stone: 30, metal: 20 }, h: 30, color: '#7d838a', produce: { res: 'metal', rate: 0.8 } },
-  carriere: { name: 'Carrière', hp: 200, radius: 22, cost: { metal: 20 }, h: 26, color: '#8a8f96', produce: { res: 'stone', rate: 0.8 } },
-  tesla: { name: 'Tour Tesla', hp: 240, radius: 20, cost: { metal: 50, stone: 30 }, h: 44, color: '#ffb64d', tower: { range: 180, damage: 10, cooldown: 1.5 } },
+  hq: { name: 'Siège', hp: 600, radius: 51, cost: null, h: 46, color: '#4a4f55' },
+  caserne: { name: 'Caserne', hp: 250, radius: 39, cost: { stone: 30 }, h: 34, color: '#7a2e2e' },
+  transformateur: { name: 'Transformateur', hp: 220, radius: 36, cost: { stone: 30, metal: 20 }, h: 30, color: '#6b4f2a' },
+  atelier: { name: 'Atelier de recherche', hp: 200, radius: 36, cost: { stone: 40, metal: 30 }, h: 32, color: '#3a3f44' },
+  ferme: { name: 'Ferme', hp: 180, radius: 33, cost: { stone: 20 }, h: 26, color: '#7a8c3a', produce: { res: 'food', rate: 1.2 } },
+  mine: { name: 'Mine', hp: 220, radius: 33, cost: { stone: 30, metal: 20 }, h: 30, color: '#7d838a', produce: { res: 'metal', rate: 0.8 } },
+  carriere: { name: 'Carrière', hp: 200, radius: 33, cost: { metal: 20 }, h: 26, color: '#8a8f96', produce: { res: 'stone', rate: 0.8 } },
+  tesla: { name: 'Tour Tesla', hp: 240, radius: 30, cost: { metal: 50, stone: 30 }, h: 44, color: '#ffb64d', tower: { range: 180, damage: 10, cooldown: 1.5 }, minAge: 2 },
 };
 const BUILD_ORDER = ['caserne', 'transformateur', 'atelier', 'ferme', 'mine', 'carriere', 'tesla'];
 const BUILD_TIME = 4;
 
 const RESEARCH_COST = { metal: 60 };
 const RESEARCH_TIME = 20;
+const UPGRADE_TIME = 10;
+const CONVERT_COOLDOWN = 3;
+const MAX_LEVEL = 3;
 
 const RECIPES = [
   { from: 'food', to: 'metal', fromAmt: 20, toAmt: 10, label: '20 Nourriture → 10 Métal' },
@@ -53,11 +64,11 @@ const CARRY = 10;
 const GATHER_TIME = 2;
 const GATHER_TIME_UPGRADED = 1.2;
 
-const MENU_TEXT = `Objectif : développe ta base, teste tes unités.
+const MENU_TEXT = `Objectif : développe ta base, fais évoluer ta civilisation.
 Clic gauche : sélectionner — glisser : sélection multiple — double-clic : tout un type.
-Clic droit : ordre (récolter, déplacer, attaquer, rentrer dans la caserne).
-Sélectionne un Citoyen pour ouvrir le hub de construction.
-Bouton « Vague de test » pour envoyer des pillards.`;
+Clic droit : ordre (récolter, déplacer, attaquer, affecter des ouvriers aux bâtiments).
+Les bâtiments productifs ne tournent que avec des ouvriers affectés.
+Fais évoluer les Âges depuis le Siège. Bouton « Vague de test » pour les pillards.`;
 
 const state = {
   mode: 'menu',
@@ -73,6 +84,7 @@ const state = {
   buildPlacement: null,
   waveCount: 0,
   research: { tools: false },
+  age: 1,
   nextId: 1,
   mouse: { x: CANVAS_W / 2, y: CANVAS_H / 2 },
   mouseWorld: { x: W / 2, y: H / 2 },
@@ -88,8 +100,9 @@ function byId(id) {
 
 const canvas = byId('game');
 const ctx = canvas.getContext('2d');
-const ui = { commandKey: null, buttons: [], digits: [], colon: null };
+const ui = { commandKey: null, buttons: [], digits: [], colon: null, prodVisible: false, prodButtons: [] };
 let bgCanvas = null;
+let prodSignature = '';
 
 function clamp(v, min, max) { return Math.max(min, Math.min(max, v)); }
 function dist(a, b) { return Math.hypot(a.x - b.x, a.y - b.y); }
@@ -110,6 +123,8 @@ function screenFacing(face) {
   return Math.atan2((dx + dy) * 0.5, dx - dy);
 }
 
+function ageMultiplier() { return 1 + 0.25 * (state.age - 1); }
+
 function makeUnit(type, x, y) {
   const d = UNIT_DEFS[type];
   return {
@@ -125,7 +140,7 @@ function makeBuilding(type, x, y) {
   return {
     id: state.nextId++, kind: 'building', type, x, y,
     hp: d.hp, maxHp: d.hp, radius: d.radius,
-    queue: [], progress: 0, cooldown: 0,
+    queue: [], progress: 0, cooldown: 0, level: 1,
     garrison: { citoyen: 0, milicien: 0, soldat: 0 },
   };
 }
@@ -169,7 +184,7 @@ function buildBackground() {
       g.stroke();
     }
   }
-  for (let i = 0; i < 160; i++) {
+  for (let i = 0; i < 260; i++) {
     g.fillStyle = `rgba(255, 255, 255, ${0.05 + Math.random() * 0.08})`;
     g.beginPath();
     g.arc(Math.random() * CANVAS_W, Math.random() * CANVAS_H, 2 + Math.random() * 8, 0, Math.PI * 2);
@@ -198,22 +213,23 @@ function init() {
   state.buildPlacement = null;
   state.waveCount = 0;
   state.research = { tools: false };
+  state.age = 1;
   state.nextId = 1;
   state.mouse = { x: CANVAS_W / 2, y: CANVAS_H / 2 };
   state.mouseWorld = { x: W / 2, y: H / 2 };
   state.drag = null;
   state.lastClick = null;
-  state.buildings.push(makeBuilding('hq', 300, 300));
-  for (const [x, y] of [[400, 280], [440, 280], [400, 320], [440, 320]]) {
+  state.buildings.push(makeBuilding('hq', 600, 600));
+  for (const [x, y] of [[800, 560], [840, 560], [800, 640], [840, 640]]) {
     state.units.push(makeUnit('citoyen', x, y));
   }
   const nodeLayout = [
-    ['food', 720, 110], ['food', 840, 320], ['food', 700, 500],
-    ['metal', 120, 110], ['metal', 110, 480], ['metal', 240, 550],
-    ['stone', 520, 80], ['stone', 880, 530], ['stone', 520, 540],
+    ['food', 1440, 220], ['food', 1680, 640], ['food', 1400, 1000], ['food', 1000, 200],
+    ['metal', 240, 220], ['metal', 220, 960], ['metal', 480, 1100], ['metal', 1800, 200],
+    ['stone', 1040, 160], ['stone', 1760, 1060], ['stone', 1040, 1080], ['stone', 600, 1100],
   ];
   for (const [t, x, y] of nodeLayout) state.nodes.push(makeNode(t, x, y, 400));
-  for (let i = 0; i < 14; i++) {
+  for (let i = 0; i < 24; i++) {
     state.rocks.push({ x: Math.random() * W, y: Math.random() * H, r: 3 + Math.random() * 5 });
   }
   buildBackground();
@@ -327,6 +343,18 @@ function dealDamage(t, amount) {
 }
 
 function gatherTime() { return state.research.tools ? GATHER_TIME_UPGRADED : GATHER_TIME; }
+
+function garrisonTotal(b) {
+  return (b.garrison.citoyen || 0) + (b.garrison.milicien || 0) + (b.garrison.soldat || 0);
+}
+
+function productionRate(b) {
+  const def = BUILDING_DEFS[b.type];
+  if (!def.produce) return 0;
+  const workers = garrisonTotal(b);
+  if (!workers) return 0;
+  return def.produce.rate * workers * (1 + 0.5 * (b.level - 1)) * ageMultiplier();
+}
 
 function pickDropoff(carryType, x, y) {
   let best = null;
@@ -452,7 +480,6 @@ function updateEnemy(e, dt) {
 
 function updateTower(b, dt) {
   const def = BUILDING_DEFS[b.type];
-  b.cooldown = Math.max(0, b.cooldown - dt);
   if (b.cooldown > 0) return;
   let best = null;
   let bd = def.tower.range;
@@ -468,8 +495,10 @@ function updateTower(b, dt) {
 }
 
 function updateProduction(b, dt) {
+  b.cooldown = Math.max(0, b.cooldown - dt);
   const def = BUILDING_DEFS[b.type];
-  if (def.produce) state.resources[def.produce.res] += def.produce.rate * dt;
+  const rate = productionRate(b);
+  if (rate > 0) state.resources[def.produce.res] += rate * dt;
   if (!b.queue.length) { b.progress = 0; return; }
   const item = b.queue[0];
   b.progress += dt;
@@ -479,6 +508,11 @@ function updateProduction(b, dt) {
     if (item.type === 'recherche_outils') {
       state.research.tools = true;
       toast('Outils améliorés : récolte plus rapide !');
+      return;
+    }
+    if (item.type === 'upgrade') {
+      b.level++;
+      toast(`${def.name} passe au niveau ${b.level} !`);
       return;
     }
     const x = clamp(b.x + b.radius + 18, 20, W - 20);
@@ -596,7 +630,8 @@ function rightClick(sx, sy) {
   units.forEach((u, i) => {
     const ox = ((i % cols) - (cols - 1) / 2) * 22;
     const oy = (Math.floor(i / cols) - (rows - 1) / 2) * 22;
-    if (building && building.type === 'caserne' && !u.carry) {
+    const acceptsWorkers = building && (building.type === 'caserne' || BUILDING_DEFS[building.type].produce);
+    if (acceptsWorkers && !u.carry) {
       u.order = { type: 'garrison', targetId: building.id };
       u.task = null;
     } else if (u.type === 'citoyen') {
@@ -614,6 +649,7 @@ function tryPlaceBuilding(x, y, type) {
   const s = state.selection;
   if (s.length !== 1 || s[0].kind !== 'unit' || s[0].type !== 'citoyen') { state.buildPlacement = null; return; }
   const def = BUILDING_DEFS[type];
+  if (def.minAge && state.age < def.minAge) { toast(`${def.name} nécessite ${AGES[def.minAge - 1]}`); state.buildPlacement = null; return; }
   if (x < 30 || x > W - 30 || y < 30 || y > H - 30) { toast('Emplacement invalide'); return; }
   for (const b of state.buildings) {
     if (dist(b, { x, y }) < b.radius + def.radius + 10) { toast('Trop proche d’un bâtiment'); return; }
@@ -651,13 +687,52 @@ function research(b) {
   b.queue.push({ type: 'recherche_outils', time: RESEARCH_TIME });
 }
 
+function upgradeCost(b) {
+  const def = BUILDING_DEFS[b.type];
+  const cost = {};
+  for (const r of RES) {
+    if (def.cost[r]) cost[r] = def.cost[r] * b.level * 2;
+  }
+  return cost;
+}
+
+function upgradeBlockedReason(b) {
+  if (!BUILDING_DEFS[b.type].produce) return 'Pas améliorable';
+  if (b.level >= MAX_LEVEL) return 'Niveau maximum';
+  if (b.queue.length) return 'File occupée';
+  const next = b.level + 1;
+  if (next === 2 && state.age < 2) return `Niv. 2 nécessite ${AGES[1]}`;
+  if (next === 3 && state.age < 3) return `Niv. 3 nécessite ${AGES[2]}`;
+  if (!canAfford(upgradeCost(b))) return 'Ressources insuffisantes';
+  return null;
+}
+
+function upgrade(b) {
+  const reason = upgradeBlockedReason(b);
+  if (reason) { toast(reason); return; }
+  pay(upgradeCost(b));
+  b.queue.push({ type: 'upgrade', time: UPGRADE_TIME });
+}
+
 function convert(b, index) {
   if (!b || b.type !== 'transformateur') return;
+  if (b.cooldown > 0) { toast('Transformation en cours...'); return; }
   const r = RECIPES[index];
   if (state.resources[r.from] < r.fromAmt) { toast('Ressources insuffisantes'); return; }
   state.resources[r.from] -= r.fromAmt;
   state.resources[r.to] += r.toAmt;
+  b.cooldown = CONVERT_COOLDOWN;
   toast(`Conversion : ${r.label}`);
+}
+
+function advanceAge(b) {
+  if (!b || b.type !== 'hq') return;
+  if (state.age >= AGES.length) { toast('Âge maximum atteint'); return; }
+  const cost = ADVANCE_COST[state.age - 1];
+  if (!canAfford(cost)) { toast('Ressources insuffisantes'); return; }
+  pay(cost);
+  state.age++;
+  toast(`Bienvenue : ${AGES[state.age - 1]} ! Production +25 %.`);
 }
 
 function canvasPos(e) {
@@ -784,13 +859,15 @@ function addCard(type, onClick) {
   b.appendChild(c);
   b.addEventListener('click', onClick);
   byId('commands').appendChild(b);
-  ui.buttons.push({ el: b, cost: def.cost });
+  ui.buttons.push({ el: b, cost: def.cost, extra: def.minAge ? () => state.age >= def.minAge : null });
 }
 
 function startPlacement(type) {
-  if (canAfford(BUILDING_DEFS[type].cost)) {
+  const def = BUILDING_DEFS[type];
+  if (def.minAge && state.age < def.minAge) { toast(`${def.name} nécessite ${AGES[def.minAge - 1]}`); return; }
+  if (canAfford(def.cost)) {
     state.buildPlacement = type;
-    toast(`Clique sur la carte pour placer : ${BUILDING_DEFS[type].name} (clic droit pour annuler).`);
+    toast(`Clique sur la carte pour placer : ${def.name} (clic droit pour annuler).`);
   }
 }
 
@@ -809,6 +886,12 @@ function rebuildCommands() {
   }
   if (e.type === 'hq') {
     addCommand(`Recruter un Citoyen (${COSTS.citoyen.food} nourriture)`, () => train(e, 'citoyen'), COSTS.citoyen);
+    if (state.age < AGES.length) {
+      const next = AGES[state.age];
+      const cost = ADVANCE_COST[state.age - 1];
+      const costTxt = RES.filter(r => cost[r]).map(r => `${cost[r]} ${RES_LABEL[r].toLowerCase()}`).join(' / ');
+      addCommand(`Passer à ${next} (${costTxt})`, () => advanceAge(e), cost);
+    }
   } else if (e.type === 'caserne') {
     addCommand(
       `Recruter un Milicien (${COSTS.milicien.food}N / ${COSTS.milicien.metal}M)`,
@@ -830,13 +913,20 @@ function rebuildCommands() {
     );
   } else if (e.type === 'transformateur') {
     RECIPES.forEach((r, i) => {
-      addCommand(r.label, () => convert(e, i), null, () => state.resources[r.from] >= r.fromAmt);
+      addCommand(r.label, () => convert(e, i), null, () => state.resources[r.from] >= r.fromAmt && e.cooldown <= 0);
     });
   }
-}
-
-function garrisonTotal(b) {
-  return (b.garrison.citoyen || 0) + (b.garrison.milicien || 0) + (b.garrison.soldat || 0);
+  if (BUILDING_DEFS[e.type].produce) {
+    const next = e.level + 1;
+    const cost = upgradeCost(e);
+    const costTxt = RES.filter(r => cost[r]).map(r => `${cost[r]} ${RES_LABEL[r].toLowerCase()}`).join(' / ');
+    addCommand(
+      e.level >= MAX_LEVEL ? 'Niveau maximum' : `Améliorer niv. ${next} (${costTxt})`,
+      () => upgrade(e),
+      e.level >= MAX_LEVEL ? null : cost,
+      () => !upgradeBlockedReason(e)
+    );
+  }
 }
 
 function computeInfo() {
@@ -858,21 +948,24 @@ function computeInfo() {
       if (e.carry) return base + `transport ${e.carry.amount} ${RES_LABEL[e.carry.type].toLowerCase()}`;
       if (e.order && e.order.type === 'gather') return base + 'récolte en cours';
       if (e.order && e.order.type === 'build') return base + 'construction en cours';
-      if (e.order && e.order.type === 'garrison') return base + 'rentre dans la caserne';
-      return base + 'clic droit sur une ressource pour récolter';
+      if (e.order && e.order.type === 'garrison') return base + 'rejoint son poste de travail';
+      return base + 'clic droit sur une ressource ou un bâtiment pour travailler';
     }
     return base + (e.order && e.order.type === 'attack' ? 'attaque en cours' : 'clic droit sur un ennemi pour attaquer');
   }
   const def = BUILDING_DEFS[e.type];
   let txt = `${def.name} — PV ${Math.ceil(e.hp)}/${e.maxHp}`;
-  if (def.produce) txt += ` — Produit : +${def.produce.rate}/s ${RES_LABEL[def.produce.res].toLowerCase()}`;
+  if (def.produce) {
+    txt += ` — niv. ${e.level} — Ouvriers : ${garrisonTotal(e)} — Production : ${productionRate(e).toFixed(1)}/s ${RES_LABEL[def.produce.res].toLowerCase()}`;
+  }
   if (def.tower) txt += ` — Défense : rayon ${def.tower.range}, ${def.tower.damage} dégâts`;
   if (e.type === 'caserne') txt += ` — Garnison : ${garrisonTotal(e)} (${e.garrison.citoyen || 0} citoyens)`;
   if (e.type === 'atelier') txt += state.research.tools ? ' — Outils améliorés : recherche terminée' : ' — Aucune recherche terminée';
-  if (e.type === 'transformateur') txt += ' — Conversion des ressources via les boutons ci-dessous';
+  if (e.type === 'transformateur') txt += e.cooldown > 0 ? ` — Transformation : ${e.cooldown.toFixed(1)}s` : ' — Conversion des ressources via les boutons ci-dessous';
+  if (e.type === 'hq') txt += ` — ${AGES[state.age - 1]} (${state.age}/${AGES.length})`;
   if (e.queue.length) {
     const item = e.queue[0];
-    const label = item.type === 'recherche_outils' ? 'Recherche outils' : LABELS[item.type];
+    const label = item.type === 'recherche_outils' ? 'Recherche outils' : item.type === 'upgrade' ? `Amélioration niv. ${e.level + 1}` : LABELS[item.type];
     txt += ` — file : ${label} ${Math.floor(e.progress || 0)}/${item.time}s`;
     if (e.queue.length > 1) txt += ` (+${e.queue.length - 1} en attente)`;
   }
@@ -881,7 +974,7 @@ function computeInfo() {
 
 function updateCommandState() {
   const s = state.selection;
-  const key = s.length === 1 ? s[0].id + '|' + s[0].kind : 'group|' + s.length;
+  const key = s.length === 1 ? s[0].id + '|' + s[0].kind + '|' + s[0].level + '|' + state.age : 'group|' + s.length + '|' + state.age;
   if (key !== ui.commandKey) {
     ui.commandKey = key;
     rebuildCommands();
@@ -892,14 +985,43 @@ function updateCommandState() {
   }
 }
 
+function updateProdPanel() {
+  if (!ui.prodVisible) return;
+  const prods = state.buildings.filter(b => BUILDING_DEFS[b.type].produce);
+  const sig = prods.map(b => `${b.id}:${b.level}:${garrisonTotal(b)}:${b.queue.length}`).join('|') + '|' + state.age;
+  if (sig !== prodSignature) {
+    prodSignature = sig;
+    ui.prodButtons = [];
+    const rows = byId('prod-rows');
+    rows.innerHTML = '';
+    for (const b of prods) {
+      const def = BUILDING_DEFS[b.type];
+      const row = document.createElement('div');
+      row.className = 'prod-row';
+      const label = document.createElement('span');
+      label.textContent = `${def.name} niv.${b.level} — ${garrisonTotal(b)} ouvrier(s) — ${productionRate(b).toFixed(1)}/s`;
+      const btn = document.createElement('button');
+      btn.textContent = b.level >= MAX_LEVEL ? 'Niv. max' : 'Améliorer';
+      btn.addEventListener('click', () => upgrade(b));
+      row.appendChild(label);
+      row.appendChild(btn);
+      rows.appendChild(row);
+      ui.prodButtons.push({ el: btn, b });
+    }
+  }
+  for (const pb of ui.prodButtons) pb.el.disabled = !!upgradeBlockedReason(pb.b);
+}
+
 function updateUI() {
   byId('res-food').textContent = Math.floor(state.resources.food);
   byId('res-metal').textContent = Math.floor(state.resources.metal);
   byId('res-stone').textContent = Math.floor(state.resources.stone);
   byId('pop').textContent = state.units.length;
+  byId('age-info').textContent = `${AGES[state.age - 1]} (${state.age}/${AGES.length})`;
   byId('wave-info').textContent = `Vagues de test : ${state.waveCount} — ${state.enemies.length} pillards`;
   updateClock();
   updateCommandState();
+  updateProdPanel();
 }
 
 function drawBar(e, sx, sy) {
@@ -1120,6 +1242,11 @@ function drawBuilding(b) {
     ctx.arc(cx, topY - 26, 10, 0, Math.PI * 2);
     ctx.fill();
   }
+  if (def.produce) {
+    ctx.fillStyle = '#ffb64d';
+    ctx.font = '10px monospace';
+    ctx.fillText(`N${b.level} · ${garrisonTotal(b)}ouv.`, cx - hw, cy - h - vv - 6);
+  }
   if (b.queue.length) {
     const w = 40;
     const f = Math.min(1, (b.progress || 0) / b.queue[0].time);
@@ -1330,7 +1457,12 @@ function frame(ts) {
 buildClock();
 init();
 byId('btn-wave').addEventListener('click', sendTestWave);
-showOverlay('STRVAL — Prototype V0.2', MENU_TEXT, 'Lancer la partie', startGame);
+byId('btn-prod').addEventListener('click', () => {
+  ui.prodVisible = !ui.prodVisible;
+  byId('prod-panel').classList.toggle('hidden', !ui.prodVisible);
+  prodSignature = '';
+});
+showOverlay('STRVAL — Prototype V0.3', MENU_TEXT, 'Lancer la partie', startGame);
 updateUI();
 requestAnimationFrame(frame);
 
@@ -1338,7 +1470,7 @@ if (typeof module !== 'undefined' && module.exports) {
   module.exports = {
     state, init, startGame, update, render, updateUI, train, research, convert,
     tryPlaceBuilding, rightClick, boxSelect, sendTestWave, canAfford, pay,
-    project, unproject, makeUnit, makeBuilding,
-    BUILDING_DEFS, UNIT_DEFS, COSTS, TRAIN_TIME, RESEARCH_COST, RECIPES,
+    project, unproject, makeUnit, makeBuilding, upgrade, advanceAge, productionRate,
+    BUILDING_DEFS, UNIT_DEFS, COSTS, TRAIN_TIME, RESEARCH_COST, RECIPES, AGES,
   };
 }

@@ -3,26 +3,32 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>STRVAL — Prototype V0.2</title>
+<title>STRVAL — Prototype V0.3</title>
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
 <div id="app">
   <header id="topbar" class="panel">
-    <div class="brand">STRVAL <span class="v0">V0.2</span></div>
+    <div class="brand">STRVAL <span class="v0">V0.3</span></div>
     <div id="resources">
       <span class="res-item"><span class="res-dot" style="background:#8a9a3a"></span>Nourriture <b id="res-food">0</b></span>
       <span class="res-item"><span class="res-dot" style="background:#b0bec5"></span>Métal <b id="res-metal">0</b></span>
       <span class="res-item"><span class="res-dot" style="background:#7d838a"></span>Pierre <b id="res-stone">0</b></span>
       <span class="res-item">Unités <b id="pop">0</b></span>
     </div>
+    <div id="age-info"></div>
     <div id="wave-info"></div>
+    <button id="btn-prod" title="Panneau de production">Production</button>
     <button id="btn-wave" title="Envoyer une vague de pillards de test">Vague de test</button>
     <div id="clock" title="Temps de partie"></div>
   </header>
   <main id="stage">
     <canvas id="game" width="1200" height="700"></canvas>
     <div id="toasts"></div>
+    <div id="prod-panel" class="hidden">
+      <h3>Production</h3>
+      <div id="prod-rows"></div>
+    </div>
     <div id="overlay">
       <h1 id="overlay-title"></h1>
       <p id="overlay-text"></p>

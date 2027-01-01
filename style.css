@@ -11,7 +11,14 @@ body { margin: 0; background: #0f0c08; color: #e8d9b0; font-family: "Segoe UI", 
 .res-item { color: #ffd9a0; font-size: 14px; display: inline-flex; align-items: center; gap: 6px; }
 .res-item b { color: #ffb64d; }
 .res-dot { width: 12px; height: 12px; border-radius: 50%; display: inline-block; box-shadow: 0 0 4px #000; }
+#age-info { color: #ffb64d; font-size: 13px; font-weight: bold; text-shadow: 0 0 6px #ff9d2e; }
 #wave-info { color: #ffd9a0; font-size: 13px; margin-left: auto; }
+#prod-panel { position: absolute; top: 10px; right: 10px; width: 280px; background: rgba(20, 14, 8, 0.92); border: 2px solid #8a6a3a; border-radius: 6px; padding: 10px; z-index: 5; }
+#prod-panel.hidden { display: none; }
+#prod-panel h3 { color: #ffb64d; margin: 0 0 8px; font-size: 15px; }
+.prod-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 6px 0; }
+.prod-row span { color: #ffd9a0; font-size: 11px; }
+.prod-row button { padding: 4px 8px; font-size: 11px; }
 #clock { display: flex; align-items: center; background: #1c140b; border: 1px solid #8a6a3a; border-radius: 6px; padding: 4px 8px; box-shadow: inset 0 0 8px #000; }
 .digit { position: relative; display: inline-block; width: 24px; height: 40px; margin: 0 2px; }
 .seg { position: absolute; background: #241a10; border-radius: 2px; }

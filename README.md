@@ -41,6 +41,18 @@ Ouvre `index.html` dans un navigateur, ou active GitHub Pages et ouvre l'URL du 
 Contrôles : clic gauche pour sélectionner, glisser pour une sélection multiple,
 double-clic pour sélectionner tout un type, clic droit pour donner un ordre.
 
+### Nouveautés V0.3
+
+- Main-d'œuvre généralisée : les bâtiments productifs ne tournent qu'avec des
+  ouvriers affectés (clic droit sur le bâtiment avec des Citoyens sélectionnés)
+- Améliorations : 3 niveaux par bâtiment productif (+50 % par niveau),
+  panneau « Production » pour suivre production, ouvriers et améliorations
+- Cooldown de 3 s sur les conversions du Transformateur
+- Carte doublée en taille (1920 × 1200)
+- Âges de civilisation depuis le Siège : Cuivre → Laiton → Vapeur → Ions → Plasma
+  (coûts en ressources, +25 % de production par âge, déblocages : Tour Tesla
+  à l'Âge du Laiton, améliorations niv. 2/3 selon l'âge)
+
 ### Nouveautés V0.2
 
 - Vue isométrique 2.5D : sol en losanges, bâtiments en volume, sprites animés

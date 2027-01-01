@@ -33,3 +33,18 @@ dans un univers **steampunk napoléonien**.
 ## V0
 
 Prototype jouable dans le navigateur (HTML5 / JS / Canvas), sans installation.
+
+### Lancer la V0
+
+Ouvre `index.html` dans un navigateur, ou active GitHub Pages et ouvre l'URL du site.
+
+Contrôles : clic gauche pour sélectionner, clic droit pour donner un ordre.
+
+### Tests
+
+```
+node tests/smoke.js
+```
+
+Simule une partie complète sous Node (DOM stubbé) : collecte, construction,
+recrutement, combat, vagues, victoire et défaite.

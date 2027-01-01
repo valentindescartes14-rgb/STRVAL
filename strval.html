@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>STRVAL — Prototype V0.6</title>
+<title>STRVAL — Prototype V0.7</title>
 <style>
 * { box-sizing: border-box; }
 body { margin: 0; background: #171613; color: #d8c9a8; font-family: "Segoe UI", Arial, sans-serif; }
@@ -65,7 +65,7 @@ button:disabled { opacity: 0.4; cursor: not-allowed; }
 <body>
 <div id="app">
   <header id="topbar" class="panel">
-    <div class="brand">STRVAL <span class="v0">V0.6</span></div>
+    <div class="brand">STRVAL <span class="v0">V0.7</span></div>
     <div id="resources">
       <span class="res-item"><span class="res-dot" style="background:#8a9a3a"></span>Nourriture <b id="res-food">0</b></span>
       <span class="res-item"><span class="res-dot" style="background:#b0bec5"></span>Métal <b id="res-metal">0</b></span>
@@ -119,7 +119,7 @@ const PALETTE = {
   neigeSale: '#A9ADB0',
   ambre: '#FFB45C',
 };
-const LABELS = { citoyen: 'Citoyen', milicien: 'Milicien', soldat: 'Soldat' };
+const LABELS = { citoyen: 'Citoyen', milicien: 'Milicien', soldat: 'Soldat', berserk: 'Berserk' };
 
 const AGES = ['Âge du Cuivre', 'Âge du Laiton', 'Âge de la Vapeur', 'Âge des Ions', 'Âge du Plasma'];
 const ADVANCE_COST = [
@@ -133,8 +133,9 @@ const COSTS = {
   citoyen: { food: 30 },
   milicien: { food: 50, metal: 25 },
   soldat: { food: 80, metal: 50, stone: 30 },
+  berserk: { food: 200, metal: 150, stone: 100 },
 };
-const TRAIN_TIME = { citoyen: 5, milicien: 6, soldat: 9 };
+const TRAIN_TIME = { citoyen: 5, milicien: 6, soldat: 9, berserk: 15 };
 
 const BUILDING_DEFS = {
   hq: { name: 'Siège', hp: 600, radius: 51, cost: null, h: 46, color: '#4a4f55' },
@@ -145,8 +146,9 @@ const BUILDING_DEFS = {
   mine: { name: 'Mine', hp: 220, radius: 33, cost: { stone: 30, metal: 20 }, h: 30, color: '#7d838a', produce: { res: 'metal', rate: 0.8 }, workers: 2 },
   carriere: { name: 'Carrière', hp: 200, radius: 33, cost: { metal: 20 }, h: 26, color: '#8a8f96', produce: { res: 'stone', rate: 0.8 }, workers: 2 },
   tesla: { name: 'Tour Tesla', hp: 240, radius: 30, cost: { metal: 50, stone: 30 }, h: 44, color: '#ffb64d', tower: { range: 180, damage: 10, cooldown: 1.5 }, minAge: 2 },
+  mur: { name: 'Mur', hp: 400, radius: 14, cost: { stone: 10 }, h: 14, color: '#45433D' },
 };
-const BUILD_ORDER = ['caserne', 'transformateur', 'atelier', 'ferme', 'mine', 'carriere', 'tesla'];
+const BUILD_ORDER = ['caserne', 'transformateur', 'atelier', 'ferme', 'mine', 'carriere', 'tesla', 'mur'];
 const BUILD_TIME = 4;
 
 const RESEARCH_COST = { metal: 60 };
@@ -159,6 +161,10 @@ const ENTRAINEMENT_TIME = 15;
 const MAX_MILITARY_LEVEL = 3;
 const GAME_SPEED = 1.5;
 const AGE_ACCENTS = ['#b87333', '#a07830', '#9aa4ad', '#7fd4ff', '#c77dff'];
+const TESLA_UPGRADES = {
+  damage: { label: 'Dégâts', cost: { metal: 40, stone: 20 }, time: 8, max: 3 },
+  range: { label: 'Portée', cost: { metal: 30, stone: 30 }, time: 8, max: 3 },
+};
 
 const RECIPES = [
   { from: 'food', to: 'metal', fromAmt: 20, toAmt: 10, label: '20 Nourriture → 10 Métal' },
@@ -170,6 +176,7 @@ const UNIT_DEFS = {
   citoyen: { hp: 40, speed: 65, radius: 8, color: '#8a6f4d' },
   milicien: { hp: 70, speed: 75, radius: 8, color: '#7a2e2e', damage: 6, range: 90, cooldown: 1.0, aggro: 320 },
   soldat: { hp: 140, speed: 70, radius: 9, color: '#3a3f44', damage: 14, range: 140, cooldown: 1.2, aggro: 360 },
+  berserk: { hp: 400, speed: 55, radius: 11, color: '#2c2113', damage: 30, range: 60, cooldown: 1.5, aggro: 300 },
 };
 const ENEMY_DEF = { hp: 50, speed: 55, radius: 8, damage: 6, cooldown: 1.0, color: '#5a1f1f' };
 
@@ -200,6 +207,7 @@ const state = {
   research: { tools: false },
   age: 1,
   militaryLevel: 0,
+  convertMult: 1,
   nextId: 1,
   mouse: { x: CANVAS_W / 2, y: CANVAS_H / 2 },
   mouseWorld: { x: W / 2, y: H / 2 },
@@ -275,6 +283,7 @@ function makeBuilding(type, x, y) {
     id: state.nextId++, kind: 'building', type, x, y,
     hp: d.hp, maxHp: d.hp, radius: d.radius,
     queue: [], progress: 0, cooldown: 0, level: 1,
+    tesla: { damage: 0, range: 0 },
     garrison: { citoyen: 0, milicien: 0, soldat: 0 },
   };
 }
@@ -350,6 +359,7 @@ function init() {
   state.research = { tools: false };
   state.age = 1;
   state.militaryLevel = 0;
+  state.convertMult = 1;
   state.nextId = 1;
   state.mouse = { x: CANVAS_W / 2, y: CANVAS_H / 2 };
   state.mouseWorld = { x: W / 2, y: H / 2 };
@@ -615,6 +625,11 @@ function updateMilitary(u, dt) {
 function updateEnemy(e, dt) {
   e.moving = false;
   e.cooldown = Math.max(0, e.cooldown - dt);
+  let speedMul = 1;
+  for (const b of state.buildings) {
+    if (b.type === 'mur' && dist(e, b) < 70) { speedMul = 0.5; break; }
+  }
+  e.speed = ENEMY_DEF.speed * speedMul;
   if (!e.target || e.target.hp <= 0) e.target = nearestTarget(e);
   const t = e.target;
   if (!t) return;
@@ -630,14 +645,16 @@ function updateEnemy(e, dt) {
 function updateTower(b, dt) {
   const def = BUILDING_DEFS[b.type];
   if (b.cooldown > 0) return;
+  const range = def.tower.range * (1 + 0.2 * b.tesla.range);
+  const damage = def.tower.damage * (1 + 0.3 * b.tesla.damage);
   let best = null;
-  let bd = def.tower.range;
+  let bd = range;
   for (const e of state.enemies) {
     const d = dist(b, e);
     if (d < bd) { bd = d; best = e; }
   }
   if (best) {
-    dealDamage(best, def.tower.damage);
+    dealDamage(best, damage);
     state.effects.push({ type: 'beam', x1: b.x, y1: b.y, x2: best.x, y2: best.y, ttl: 0.25, max: 0.25 });
     b.cooldown = def.tower.cooldown;
   }
@@ -662,6 +679,12 @@ function updateProduction(b, dt) {
     if (item.type === 'upgrade') {
       b.level++;
       toast(`${def.name} passe au niveau ${b.level} !`);
+      return;
+    }
+    if (item.type === 'tesla_damage' || item.type === 'tesla_range') {
+      const kind = item.type === 'tesla_damage' ? 'damage' : 'range';
+      b.tesla[kind]++;
+      toast(`Tour Tesla ${kind === 'damage' ? 'dégâts' : 'portée'} niveau ${b.tesla[kind]} !`);
       return;
     }
     if (item.type === 'entrainement') {
@@ -771,10 +794,11 @@ function boxSelect(drag) {
   const x2 = Math.max(drag.x1, drag.x2);
   const y1 = Math.min(drag.y1, drag.y2);
   const y2 = Math.max(drag.y1, drag.y2);
-  state.selection = state.units.filter(u => {
-    const p = project(u.x, u.y);
+  const inRect = e => {
+    const p = project(e.x, e.y);
     return p.sx >= x1 && p.sx <= x2 && p.sy >= y1 && p.sy <= y2;
-  });
+  };
+  state.selection = [...state.units.filter(inRect), ...state.buildings.filter(inRect)];
 }
 
 function selectedUnits() {
@@ -852,10 +876,16 @@ function train(b, type) {
     toast('Il faut un Citoyen dans la garnison de la caserne');
     return;
   }
+  if (type === 'berserk') {
+    if (b.type !== 'caserne') return;
+    if (state.age < 3) { toast(`Le Berserk est accessible à partir de ${AGES[2]}`); return; }
+    if ((b.garrison.soldat || 0) < 1) { toast('Il faut un Soldat dans la garnison pour créer un Berserk'); return; }
+  }
   const cost = COSTS[type];
   if (!canAfford(cost)) { toast('Ressources insuffisantes'); return; }
   pay(cost);
   if (type === 'soldat') b.garrison.citoyen--;
+  if (type === 'berserk') b.garrison.soldat--;
   b.queue.push({ type, time: TRAIN_TIME[type] });
 }
 
@@ -915,15 +945,42 @@ function entrainement(b) {
   b.queue.push({ type: 'entrainement', time: ENTRAINEMENT_TIME });
 }
 
+function teslaUpgradeCost(b, kind) {
+  const u = TESLA_UPGRADES[kind];
+  const mul = b.tesla[kind] + 1;
+  const cost = {};
+  for (const r of RES) if (u.cost[r]) cost[r] = u.cost[r] * mul;
+  return cost;
+}
+
+function teslaBlockedReason(b, kind) {
+  const u = TESLA_UPGRADES[kind];
+  if (b.tesla[kind] >= u.max) return 'Maximum';
+  if (b.queue.length) return 'File occupée';
+  if (!canAfford(teslaUpgradeCost(b, kind))) return 'Ressources insuffisantes';
+  return null;
+}
+
+function upgradeTesla(b, kind) {
+  if (!b || b.type !== 'tesla') return;
+  const reason = teslaBlockedReason(b, kind);
+  if (reason) { toast(reason); return; }
+  pay(teslaUpgradeCost(b, kind));
+  b.queue.push({ type: 'tesla_' + kind, time: TESLA_UPGRADES[kind].time });
+}
+
 function convert(b, index) {
   if (!b || b.type !== 'transformateur') return;
   if (b.cooldown > 0) { toast('Transformation en cours...'); return; }
   const r = RECIPES[index];
-  if (state.resources[r.from] < r.fromAmt) { toast('Ressources insuffisantes'); return; }
-  state.resources[r.from] -= r.fromAmt;
-  state.resources[r.to] += r.toAmt;
+  const mult = state.convertMult;
+  const fromAmt = r.fromAmt * mult;
+  const toAmt = r.toAmt * mult;
+  if (state.resources[r.from] < fromAmt) { toast('Ressources insuffisantes'); return; }
+  state.resources[r.from] -= fromAmt;
+  state.resources[r.to] += toAmt;
   b.cooldown = CONVERT_COOLDOWN;
-  toast(`Conversion : ${r.label}`);
+  toast(`Conversion x${mult} : ${r.label}`);
 }
 
 function advanceAge(b) {
@@ -1072,6 +1129,92 @@ function startPlacement(type) {
   }
 }
 
+function addBuildingCommands(e, targets) {
+  const each = fn => { for (const t of targets) fn(t); };
+  if (e.type === 'hq') {
+    addCommand(`Recruter un Citoyen (${COSTS.citoyen.food} nourriture)`, () => each(t => train(t, 'citoyen')), COSTS.citoyen);
+    if (state.age < AGES.length) {
+      const next = AGES[state.age];
+      const cost = ADVANCE_COST[state.age - 1];
+      const costTxt = RES.filter(r => cost[r]).map(r => `${cost[r]} ${RES_LABEL[r].toLowerCase()}`).join(' / ');
+      addCommand(`Passer à ${next} (${costTxt})`, () => each(t => advanceAge(t)), cost);
+    }
+  } else if (e.type === 'caserne') {
+    addCommand(
+      `Recruter un Milicien (${COSTS.milicien.food}N / ${COSTS.milicien.metal}M)`,
+      () => each(t => train(t, 'milicien')),
+      COSTS.milicien
+    );
+    addCommand(
+      `Recruter un Soldat (1 Citoyen + ${COSTS.soldat.food}N / ${COSTS.soldat.metal}M / ${COSTS.soldat.stone}P)`,
+      () => each(t => train(t, 'soldat')),
+      COSTS.soldat,
+      () => targets.every(t => (t.garrison.citoyen || 0) > 0)
+    );
+    addCommand(
+      `Recruter un Berserk (1 Soldat + ${COSTS.berserk.food}N / ${COSTS.berserk.metal}M / ${COSTS.berserk.stone}P)`,
+      () => each(t => train(t, 'berserk')),
+      COSTS.berserk,
+      () => targets.every(t => (t.garrison.soldat || 0) > 0 && state.age >= 3)
+    );
+  } else if (e.type === 'atelier') {
+    addCommand(
+      `Rechercher : outils améliorés (${RESEARCH_COST.metal} métal)`,
+      () => each(t => research(t)),
+      RESEARCH_COST,
+      () => targets.every(t => !state.research.tools && !t.queue.some(q => q.type === 'recherche_outils'))
+    );
+    const ecost = entrainementCost();
+    const ecostTxt = RES.filter(r => ecost[r]).map(r => `${ecost[r]} ${RES_LABEL[r].toLowerCase()}`).join(' / ');
+    addCommand(
+      state.militaryLevel >= MAX_MILITARY_LEVEL ? 'Entraînement maximum' : `Entraînement Soldat niv. ${state.militaryLevel + 1} (${ecostTxt})`,
+      () => each(t => entrainement(t)),
+      state.militaryLevel >= MAX_MILITARY_LEVEL ? null : ecost,
+      () => targets.every(t => !entrainementBlockedReason(t))
+    );
+  } else if (e.type === 'transformateur') {
+    addCommand(
+      `Multiplicateur : x${state.convertMult} (clic pour changer)`,
+      () => { state.convertMult = state.convertMult === 1 ? 2 : state.convertMult === 2 ? 5 : 1; ui.commandKey = null; },
+      null,
+      null
+    );
+    RECIPES.forEach((r, i) => {
+      const mult = state.convertMult;
+      addCommand(
+        `${r.label} x${mult} (${r.fromAmt * mult} → ${r.toAmt * mult})`,
+        () => each(t => convert(t, i)),
+        null,
+        () => targets.every(t => state.resources[r.from] >= r.fromAmt * mult && t.cooldown <= 0)
+      );
+    });
+  } else if (e.type === 'tesla') {
+    for (const kind of ['damage', 'range']) {
+      const u = TESLA_UPGRADES[kind];
+      const lvl = e.tesla[kind];
+      const cost = teslaUpgradeCost(e, kind);
+      const costTxt = RES.filter(r => cost[r]).map(r => `${cost[r]} ${RES_LABEL[r].toLowerCase()}`).join(' / ');
+      addCommand(
+        lvl >= u.max ? `Tesla ${u.label} : max` : `Tesla ${u.label} niv. ${lvl + 1} (${costTxt})`,
+        () => each(t => upgradeTesla(t, kind)),
+        lvl >= u.max ? null : cost,
+        () => targets.every(t => !teslaBlockedReason(t, kind))
+      );
+    }
+  }
+  if (BUILDING_DEFS[e.type].produce) {
+    const next = e.level + 1;
+    const cost = upgradeCost(e);
+    const costTxt = RES.filter(r => cost[r]).map(r => `${cost[r]} ${RES_LABEL[r].toLowerCase()}`).join(' / ');
+    addCommand(
+      e.level >= MAX_LEVEL ? 'Niveau maximum' : `Améliorer niv. ${next} (${costTxt})`,
+      () => each(t => upgrade(t)),
+      e.level >= MAX_LEVEL ? null : cost,
+      () => targets.every(t => !upgradeBlockedReason(t))
+    );
+  }
+}
+
 function rebuildCommands() {
   const s = state.selection;
   const commands = byId('commands');
@@ -1082,59 +1225,13 @@ function rebuildCommands() {
     for (const type of BUILD_ORDER) addCard(type, () => startPlacement(type));
     return;
   }
-  if (s.length !== 1) return;
-  const e = s[0];
-  if (e.kind === 'unit') return;
-  if (e.type === 'hq') {
-    addCommand(`Recruter un Citoyen (${COSTS.citoyen.food} nourriture)`, () => train(e, 'citoyen'), COSTS.citoyen);
-    if (state.age < AGES.length) {
-      const next = AGES[state.age];
-      const cost = ADVANCE_COST[state.age - 1];
-      const costTxt = RES.filter(r => cost[r]).map(r => `${cost[r]} ${RES_LABEL[r].toLowerCase()}`).join(' / ');
-      addCommand(`Passer à ${next} (${costTxt})`, () => advanceAge(e), cost);
-    }
-  } else if (e.type === 'caserne') {
-    addCommand(
-      `Recruter un Milicien (${COSTS.milicien.food}N / ${COSTS.milicien.metal}M)`,
-      () => train(e, 'milicien'),
-      COSTS.milicien
-    );
-    addCommand(
-      `Recruter un Soldat (1 Citoyen + ${COSTS.soldat.food}N / ${COSTS.soldat.metal}M / ${COSTS.soldat.stone}P)`,
-      () => train(e, 'soldat'),
-      COSTS.soldat,
-      () => (e.garrison.citoyen || 0) > 0
-    );
-  } else if (e.type === 'atelier') {
-    addCommand(
-      `Rechercher : outils améliorés (${RESEARCH_COST.metal} métal)`,
-      () => research(e),
-      RESEARCH_COST,
-      () => !state.research.tools && !e.queue.some(q => q.type === 'recherche_outils')
-    );
-    const ecost = entrainementCost();
-    const ecostTxt = RES.filter(r => ecost[r]).map(r => `${ecost[r]} ${RES_LABEL[r].toLowerCase()}`).join(' / ');
-    addCommand(
-      state.militaryLevel >= MAX_MILITARY_LEVEL ? 'Entraînement maximum' : `Entraînement Soldat niv. ${state.militaryLevel + 1} (${ecostTxt})`,
-      () => entrainement(e),
-      state.militaryLevel >= MAX_MILITARY_LEVEL ? null : ecost,
-      () => !entrainementBlockedReason(e)
-    );
-  } else if (e.type === 'transformateur') {
-    RECIPES.forEach((r, i) => {
-      addCommand(r.label, () => convert(e, i), null, () => state.resources[r.from] >= r.fromAmt && e.cooldown <= 0);
-    });
+  if (s.length === 1 && s[0].kind === 'building') {
+    addBuildingCommands(s[0], [s[0]]);
+    return;
   }
-  if (BUILDING_DEFS[e.type].produce) {
-    const next = e.level + 1;
-    const cost = upgradeCost(e);
-    const costTxt = RES.filter(r => cost[r]).map(r => `${cost[r]} ${RES_LABEL[r].toLowerCase()}`).join(' / ');
-    addCommand(
-      e.level >= MAX_LEVEL ? 'Niveau maximum' : `Améliorer niv. ${next} (${costTxt})`,
-      () => upgrade(e),
-      e.level >= MAX_LEVEL ? null : cost,
-      () => !upgradeBlockedReason(e)
-    );
+  if (s.length > 1 && s.every(e => e.kind === 'building')) {
+    const types = new Set(s.map(b => b.type));
+    if (types.size === 1) addBuildingCommands(s[0], s);
   }
 }
 
@@ -1171,7 +1268,8 @@ function computeInfo() {
   if (e.type === 'caserne') txt += ` — Garnison : ${garrisonTotal(e)} (${e.garrison.citoyen || 0} citoyens)`;
   if (e.type === 'atelier') txt += state.research.tools ? ' — Outils améliorés : recherche terminée' : ' — Aucune recherche terminée';
   if (e.type === 'atelier') txt += ` — Entraînement Soldat : niv. ${state.militaryLevel}/${MAX_MILITARY_LEVEL}`;
-  if (e.type === 'transformateur') txt += e.cooldown > 0 ? ` — Transformation : ${e.cooldown.toFixed(1)}s` : ' — Conversion des ressources via les boutons ci-dessous';
+  if (e.type === 'tesla') txt += ` — Dégâts niv. ${e.tesla.damage} — Portée niv. ${e.tesla.range}`;
+  if (e.type === 'transformateur') txt += ` — Multiplicateur x${state.convertMult}` + (e.cooldown > 0 ? ` — Transformation : ${e.cooldown.toFixed(1)}s` : ' — Conversion des ressources via les boutons ci-dessous');
   if (e.type === 'hq') txt += ` — ${AGES[state.age - 1]} (${state.age}/${AGES.length}) — Bâtiments : ${state.buildings.length}/${maxBuildings()}`;
   if (e.queue.length) {
     const item = e.queue[0];
@@ -1452,6 +1550,11 @@ function drawBuilding(b) {
       ctx.arc(cx + dx, topY + dy, r, 0, Math.PI * 2);
       ctx.fill();
     }
+  } else if (b.type === 'mur') {
+    ctx.fillStyle = '#2c2113';
+    for (let i = -1; i <= 1; i++) {
+      ctx.fillRect(cx + i * 8 - 1, topY - 8, 3, 8);
+    }
   } else if (b.type === 'tesla') {
     ctx.strokeStyle = '#b87333';
     ctx.lineWidth = 3;
@@ -1533,6 +1636,10 @@ function drawUnit(u) {
     ctx.arc(sx + 5, sy - 10, 2, 0, Math.PI * 2);
     ctx.fill();
   }
+  if (u.type === 'berserk') {
+    ctx.fillStyle = '#702E29';
+    ctx.fillRect(sx - 7, sy - 16, 14, 4);
+  }
   const hx = sx + Math.cos(sang) * 2;
   ctx.fillStyle = '#d8b08a';
   ctx.beginPath();
@@ -1543,8 +1650,8 @@ function drawUnit(u) {
   ctx.ellipse(hx, sy - 22, 5, 2.5, sang, 0, Math.PI * 2);
   ctx.fill();
   ctx.strokeStyle = u.type === 'citoyen' ? '#6b4f2a' : '#2c2113';
-  ctx.lineWidth = 2;
-  const len = u.type === 'soldat' ? 16 : 11;
+  ctx.lineWidth = u.type === 'berserk' ? 3 : 2;
+  const len = u.type === 'soldat' ? 16 : u.type === 'berserk' ? 18 : 11;
   ctx.beginPath();
   ctx.moveTo(sx, sy - 12);
   ctx.lineTo(sx + Math.cos(sang) * len, sy - 12 + Math.sin(sang) * len);
@@ -1713,9 +1820,9 @@ requestAnimationFrame(frame);
 
 if (typeof module !== 'undefined' && module.exports) {
   module.exports = {
-    state, init, startGame, update, render, updateUI, train, research, convert, entrainement,
+    state, init, startGame, update, render, updateUI, train, research, convert, entrainement, upgradeTesla,
     tryPlaceBuilding, rightClick, boxSelect, sendTestWave, canAfford, pay,
-    project, unproject, makeUnit, makeBuilding, upgrade, advanceAge, productionRate,
+    project, unproject, makeUnit, makeBuilding, makeEnemy, upgrade, advanceAge, productionRate,
     BUILDING_DEFS, UNIT_DEFS, COSTS, TRAIN_TIME, RESEARCH_COST, RECIPES, AGES, PALETTE, W, H,
   };
 }

@@ -1,6 +1,6 @@
 * { box-sizing: border-box; }
 body { margin: 0; background: #0f0c08; color: #e8d9b0; font-family: "Segoe UI", Arial, sans-serif; }
-#app { max-width: 1000px; margin: 0 auto; padding: 8px; }
+#app { max-width: 1240px; margin: 0 auto; padding: 8px; }
 .panel { position: relative; background: linear-gradient(#4a3a22, #2c2113); border: 2px solid #8a6a3a; border-radius: 8px; box-shadow: inset 0 0 10px #000, 0 2px 6px #000; }
 #topbar { display: flex; align-items: center; flex-wrap: wrap; gap: 14px; padding: 10px 14px; }
 #topbar::before, #bottombar::before { content: ""; position: absolute; left: 10px; right: 10px; top: -2px; height: 3px; background: linear-gradient(90deg, transparent, #ffb64d, transparent); background-size: 200% 100%; animation: current 3s linear infinite; }
@@ -37,6 +37,10 @@ canvas#game { width: 100%; display: block; background: #b9c4cc; border: 2px soli
 #bottombar { padding: 10px 14px; }
 #selection-info { color: #ffd9a0; min-height: 20px; margin-bottom: 8px; font-size: 14px; }
 #commands { display: flex; flex-wrap: wrap; gap: 8px; }
+.card { display: flex; flex-direction: column; align-items: center; gap: 5px; min-width: 96px; padding: 10px 8px; }
+.card .gem { width: 20px; height: 20px; transform: rotate(45deg); border: 1px solid #d8b06a; box-shadow: 0 0 6px rgba(255, 182, 77, 0.4); }
+.card .card-name { font-size: 12px; color: #ffd9a0; }
+.card .card-cost { font-size: 10px; color: #c8a870; }
 button { background: linear-gradient(#6b4f2a, #3a2c18); color: #ffd9a0; border: 1px solid #a07830; padding: 8px 16px; border-radius: 4px; cursor: pointer; font-size: 14px; box-shadow: inset 0 0 6px #000; }
 button:hover:not(:disabled) { border-color: #ffb64d; color: #ffb64d; }
 button:disabled { opacity: 0.4; cursor: not-allowed; }

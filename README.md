@@ -41,6 +41,15 @@ Ouvre `index.html` dans un navigateur, ou active GitHub Pages et ouvre l'URL du 
 Contrôles : clic gauche pour sélectionner, glisser pour une sélection multiple,
 double-clic pour sélectionner tout un type, clic droit pour donner un ordre.
 
+### Nouveautés V0.2
+
+- Vue isométrique 2.5D : sol en losanges, bâtiments en volume, sprites animés
+- Hub de construction en cartes (icône, nom, coût) quand un Citoyen est sélectionné
+- Anti-empilement : les unités se repoussent entre elles
+- Tour Tesla : défense automatique par rayon lumineux
+- Ferme, Mine, Carrière : production passive de ressources
+- Transformateur : conversion des ressources entre elles (20 → 10)
+
 ### Nouveautés V0.1
 
 - Sélection multiple d'unités et ordres de groupe

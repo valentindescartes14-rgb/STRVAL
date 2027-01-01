@@ -41,6 +41,13 @@ Ouvre `index.html` dans un navigateur, ou active GitHub Pages et ouvre l'URL du 
 Contrôles : clic gauche pour sélectionner, glisser pour une sélection multiple,
 double-clic pour sélectionner tout un type, clic droit pour donner un ordre.
 
+### Direction artistique (V0.4+)
+
+Refonte grimdark industriel selon `CAHIER_DES_CHARGES_STRVAL.md` et `references/` :
+palette centralisée (`PALETTE` dans `game.js` : charbon, métal sombre, brun cuir,
+cuivre vieilli, rouge impérial, neige sale, ambre ~2700 K), interface métal sombre
+et cuivre vieilli. Mécaniques inchangées, travail par étapes validées visuellement.
+
 ### Nouveautés V0.3
 
 - Main-d'œuvre généralisée : les bâtiments productifs ne tournent qu'avec des

@@ -11,6 +11,15 @@ const ISO_OY = 30;
 const RES = ['food', 'metal', 'stone'];
 const RES_LABEL = { food: 'Nourriture', metal: 'Métal', stone: 'Pierre' };
 const RES_COLORS = { food: '#8a9a3a', metal: '#b0bec5', stone: '#7d838a' };
+const PALETTE = {
+  charbon: '#252522',
+  metalSombre: '#45433D',
+  brunCuir: '#493529',
+  cuivreVieilli: '#785536',
+  rougeImperial: '#702E29',
+  neigeSale: '#A9ADB0',
+  ambre: '#FFB45C',
+};
 const LABELS = { citoyen: 'Citoyen', milicien: 'Milicien', soldat: 'Soldat' };
 
 const AGES = ['Âge du Cuivre', 'Âge du Laiton', 'Âge de la Vapeur', 'Âge des Ions', 'Âge du Plasma'];
@@ -1268,7 +1277,7 @@ function drawUnit(u) {
   ctx.ellipse(sx, sy, 8, 4, 0, 0, Math.PI * 2);
   ctx.fill();
   if (state.selection.includes(u)) {
-    ctx.strokeStyle = '#ffb64d';
+    ctx.strokeStyle = PALETTE.ambre;
     ctx.lineWidth = 2;
     ctx.beginPath();
     ctx.ellipse(sx, sy, 12, 6, 0, 0, Math.PI * 2);
@@ -1422,9 +1431,9 @@ function drawSelectionBox() {
   const w = Math.abs(d.x2 - d.x1);
   const h = Math.abs(d.y2 - d.y1);
   if (w < 4 && h < 4) return;
-  ctx.fillStyle = 'rgba(255, 182, 77, 0.12)';
+  ctx.fillStyle = 'rgba(255, 180, 92, 0.10)';
   ctx.fillRect(x, y, w, h);
-  ctx.strokeStyle = '#ffb64d';
+  ctx.strokeStyle = PALETTE.ambre;
   ctx.lineWidth = 1;
   ctx.strokeRect(x, y, w, h);
 }
@@ -1471,6 +1480,6 @@ if (typeof module !== 'undefined' && module.exports) {
     state, init, startGame, update, render, updateUI, train, research, convert,
     tryPlaceBuilding, rightClick, boxSelect, sendTestWave, canAfford, pay,
     project, unproject, makeUnit, makeBuilding, upgrade, advanceAge, productionRate,
-    BUILDING_DEFS, UNIT_DEFS, COSTS, TRAIN_TIME, RESEARCH_COST, RECIPES, AGES,
+    BUILDING_DEFS, UNIT_DEFS, COSTS, TRAIN_TIME, RESEARCH_COST, RECIPES, AGES, PALETTE,
   };
 }

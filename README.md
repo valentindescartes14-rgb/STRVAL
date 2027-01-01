@@ -41,6 +41,16 @@ Ouvre `index.html` dans un navigateur, ou active GitHub Pages et ouvre l'URL du 
 Contrôles : clic gauche pour sélectionner, glisser pour une sélection multiple,
 double-clic pour sélectionner tout un type, clic droit pour donner un ordre.
 
+### Nouveautés V0.7
+
+- Multi-sélection de bâtiments : les commandes (recrutement, améliorations)
+  s'appliquent à tous les bâtiments sélectionnés du même type
+- Transformateur : multiplicateur de conversion x1 / x2 / x5
+- Tour Tesla : améliorations distinctes Dégâts et Portée (3 niveaux chacune)
+- Nouveau bâtiment : Mur (peu cher, résiste, ralentit les ennemis à proximité)
+- Nouvelle unité militaire : Berserk (très cher, Âge de la Vapeur requis,
+  consomme un Soldat de la garnison)
+
 ### Nouveautés V0.6
 
 - Vitesse de jeu globale x1.5

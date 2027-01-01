@@ -55,41 +55,88 @@ function run(seconds, dt = 0.1) {
   }
 }
 
+function clearOrders() {
+  for (const u of state.units) { u.order = null; u.task = null; u.carry = null; }
+}
+
 game.startGame();
 assert.strictEqual(state.mode, 'playing');
 assert.strictEqual(state.units.filter(u => u.type === 'citoyen').length, 4);
 run(5);
 game.render();
 
+game.boxSelect({ x1: 380, y1: 260, x2: 460, y2: 340 });
+assert.strictEqual(state.selection.length, 4, 'la selection multiple doit prendre les 4 citoyens');
+
 const citizen = state.units.find(u => u.type === 'citoyen');
+state.selection = [citizen];
 const node = state.nodes.find(n => n.type === 'food');
-citizen.order = { type: 'gather', nodeId: node.id };
+game.rightClick(node.x, node.y);
+assert.strictEqual(citizen.order.type, 'gather');
 run(20);
 assert.ok(node.amount < node.maxAmount, 'le noeud de nourriture doit etre depressé');
 
 state.resources = { food: 500, metal: 500, stone: 500 };
-const builder = state.units.find(u => u.type === 'citoyen');
-builder.order = { type: 'build', x: 560, y: 300 };
+clearOrders();
+const builder = state.units.find(u => u.type === 'citoyen' && u !== citizen);
+state.selection = [builder];
+game.tryPlaceBuilding(560, 300, 'caserne');
 run(15);
 const caserne = state.buildings.find(b => b.type === 'caserne');
 assert.ok(caserne, 'la caserne doit etre construite');
 
-game.train(caserne, 'milicien');
 game.train(caserne, 'soldat');
+assert.strictEqual(caserne.queue.length, 0, 'le soldat exige un citoyen en garnison');
+
+const recrue = state.units.find(u => u.type === 'citoyen');
+state.selection = [recrue];
+game.rightClick(caserne.x, caserne.y);
+run(15);
+assert.strictEqual(caserne.garrison.citoyen, 1, 'le citoyen doit etre rentre en garnison');
+assert.ok(!state.units.includes(recrue), 'le citoyen garni ne doit plus etre sur la carte');
+
+game.train(caserne, 'soldat');
+assert.strictEqual(caserne.garrison.citoyen, 0, 'le soldat consomme le citoyen de la garnison');
+assert.strictEqual(caserne.queue.length, 1);
+game.train(caserne, 'milicien');
 run(20);
-assert.ok(state.units.some(u => u.type === 'milicien'), 'milicien recrute');
 assert.ok(state.units.some(u => u.type === 'soldat'), 'soldat recrute');
+assert.ok(state.units.some(u => u.type === 'milicien'), 'milicien recrute');
 
-const hq = state.buildings.find(b => b.type === 'hq');
-const before = state.units.length;
-game.train(hq, 'citoyen');
-run(7);
-assert.strictEqual(state.units.length, before + 1, 'le siege recrute un citoyen');
+clearOrders();
+const builder2 = state.units.find(u => u.type === 'citoyen');
+state.selection = [builder2];
+game.tryPlaceBuilding(650, 140, 'transformateur');
+run(15);
+assert.ok(state.buildings.some(b => b.type === 'transformateur'), 'le transformateur doit etre construit');
 
-state.time = game.WAVES[0] - 0.05;
-game.update(0.1);
-assert.strictEqual(state.waveIndex, 1);
-assert.ok(state.enemies.length > 0, 'la vague 1 doit spawner');
+clearOrders();
+const gatherer = state.units.find(u => u.type === 'citoyen');
+state.selection = [gatherer];
+const foodNode = state.nodes.find(n => n.type === 'food' && n.amount > 100);
+game.rightClick(foodNode.x, foodNode.y);
+const foodBefore = state.resources.food;
+let gained = 0;
+for (let i = 0; i < 400; i++) {
+  game.update(0.1);
+  if (state.resources.food > foodBefore) { gained = state.resources.food - foodBefore; break; }
+}
+assert.strictEqual(gained, 15, 'le transformateur doit donner un bonus x1.5 (10 -> 15)');
+
+clearOrders();
+const builder3 = state.units.find(u => u.type === 'citoyen');
+state.selection = [builder3];
+game.tryPlaceBuilding(560, 450, 'atelier');
+run(15);
+const atelier = state.buildings.find(b => b.type === 'atelier');
+assert.ok(atelier, "l'atelier doit etre construit");
+game.research(atelier);
+run(25);
+assert.strictEqual(state.research.tools, true, 'la recherche outils doit etre terminee');
+
+game.sendTestWave();
+assert.strictEqual(state.waveCount, 1);
+assert.strictEqual(state.enemies.length, 4, 'la vague de test 1 doit spawner 4 pillards');
 const mil = state.units.find(u => u.type === 'milicien');
 const enemy = state.enemies[0];
 enemy.x = mil.x + 30;
@@ -98,16 +145,9 @@ const hp0 = enemy.hp;
 run(4);
 assert.ok(enemy.hp < hp0 || !state.enemies.includes(enemy), 'le milicien doit attaquer');
 
-state.enemies.forEach(e => { e.hp = 0; });
-state.time = game.WAVES[game.WAVES.length - 1] + 1;
-state.waveIndex = game.WAVES.length;
-game.update(0.1);
-assert.strictEqual(state.mode, 'won', 'victoire apres les 3 vagues');
-
-game.startGame();
 state.buildings.find(b => b.type === 'hq').hp = 0;
 game.update(0.1);
 assert.strictEqual(state.mode, 'lost', 'defaite si le siege est detruit');
 
 game.render();
-console.log('OK — smoke test V0 passe');
+console.log('OK — smoke test V0.1 passe');

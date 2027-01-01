@@ -38,7 +38,18 @@ Prototype jouable dans le navigateur (HTML5 / JS / Canvas), sans installation.
 
 Ouvre `index.html` dans un navigateur, ou active GitHub Pages et ouvre l'URL du site.
 
-Contrôles : clic gauche pour sélectionner, clic droit pour donner un ordre.
+Contrôles : clic gauche pour sélectionner, glisser pour une sélection multiple,
+double-clic pour sélectionner tout un type, clic droit pour donner un ordre.
+
+### Nouveautés V0.1
+
+- Sélection multiple d'unités et ordres de groupe
+- Garnison : les Citoyens rentrent dans la caserne (clic droit dessus),
+  le Soldat consomme un Citoyen de la garnison
+- Bouton « Vague de test » à la place des vagues automatiques
+- Transformateur alimentaire : la nourriture livrée là rapporte +50 %
+- Atelier de recherche : outils améliorés (récolte plus rapide)
+- Personnages détaillés et animés, bâtiments travaillés, fond pré-rendu en cache
 
 ### Tests
 
